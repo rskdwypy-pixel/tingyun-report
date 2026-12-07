@@ -347,8 +347,11 @@ def main():
     total_pt = sum(t["pointTotal"] for t in tasks)
     total_err = sum(t["pointErr"] for t in tasks)
     total_timeout = sum(t["pointTimeout"] for t in tasks)
+    fail_note = "失败全部为超时" if total_err and total_err == total_timeout else (
+        f"其中超时 {total_timeout:.0f} 次，其余 {total_err - total_timeout:.0f} 次为崩溃/其他失败"
+        if total_err > total_timeout else "无失败")
     log(f"  监测总点数 = {total_pt:.0f}  失败 = {total_err:.0f}  超时 = {total_timeout:.0f}"
-        f"  （失败==超时 → 100% 超时）")
+        f"  （{fail_note}）")
     for t in tasks:
         m_pt = sum(m["pointTotal"] for m in (t["monthly"] or {}).values())
         b_pt = sum(b["pointTotal"] for b in t["buckets"])

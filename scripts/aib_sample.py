@@ -34,7 +34,8 @@ STATUS_MAP = {
     "#9270CA": "process_error",  # 紫：正常有过程错误
     "#945FB9": "process_error",  # 紫：另一色值
     "#F6BD16": "timeout",      # 黄：超时
-    "#E8684A": "crash_fail",   # 红：崩溃/失败
+    "#E8684A": "crash_fail",   # 红：崩溃/失败（文档值）
+    "#E86452": "crash_fail",   # 红：崩溃（平台实测值，errName=崩溃(白屏,网络错误)）
     "#C0392B": "crash_fail",
 }
 

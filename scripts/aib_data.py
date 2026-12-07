@@ -126,18 +126,35 @@ def _num(v, default=0.0):
         return default
 
 
-def count_key_steps(data_dir):
-    """从 task_detail.json 的 steps[].text 里数 keyStep:true（summary 的 keyStep 常为空）"""
+def count_key_steps(data_dir, task_id=None):
+    """数关键业务步骤：优先 task_detail.json 的 steps[].text，回退 tasks.json 的 steps[].keyStep。
+    两者可能都不在（采集只写部分文件），返回 None 让调用方回退 summary 的 keyStep。"""
     import re
+    # 优先 task_detail.json
     p = os.path.join(data_dir, "task_detail.json")
-    if not os.path.isfile(p):
-        return None
-    try:
-        d = load_json(p)
-        steps = ((d.get("data") or {}).get("steps", [])) if isinstance(d.get("data"), dict) else []
-        return sum(1 for s in steps if re.search(r"keyStep\s*:\s*true", s.get("text", "") or ""))
-    except Exception:
-        return None
+    if os.path.isfile(p):
+        try:
+            d = load_json(p)
+            steps = ((d.get("data") or {}).get("steps", [])) if isinstance(d.get("data"), dict) else []
+            n = sum(1 for s in steps if re.search(r"keyStep\s*:\s*true", s.get("text", "") or ""))
+            if n:
+                return n
+        except Exception:
+            pass
+    # 回退 tasks.json（按 task_id 精确取该任务）
+    tp = os.path.join(data_dir, "tasks.json")
+    if os.path.isfile(tp):
+        try:
+            tasks = load_json(tp)
+            if task_id is not None:
+                tasks = [t for t in tasks if t.get("id") == task_id]
+            for t in tasks:
+                n = sum(1 for s in (t.get("steps") or []) if s.get("keyStep") is True)
+                if n:
+                    return n
+        except Exception:
+            pass
+    return None
 
 
 def generate_data_report(summary, data_dir, begin, end, out):
@@ -156,9 +173,13 @@ def generate_data_report(summary, data_dir, begin, end, out):
     for t in summary.get("tasks", []):
         add(f"\n## 任务：{t.get('name', '—')}（ID {t.get('id', '—')}，{t.get('osName', '—')}）")
         add(f"\n### 总体可用性")
-        add(f"- 加权可用性（主口径 Σ成功/Σ总）：**{fmt(t.get('availabilityWeighted'))}%**")
-        add(f"- 算术平均可用性（仅对照）：{fmt(t.get('availabilityAvg'))}%")
-        add(f"- 最低单点可用性：{fmt(t.get('availabilityMin'))}%")
+        pts_report = int(_num(t.get("pointTotal")))
+        if pts_report == 0:
+            add("- **该周期平台无采样数据**（0 个时段），无法计算可用性")
+        else:
+            add(f"- 加权可用性（主口径 Σ成功/Σ总）：**{fmt(t.get('availabilityWeighted'))}%**")
+            add(f"- 算术平均可用性（仅对照）：{fmt(t.get('availabilityAvg'))}%")
+            add(f"- 最低单点可用性：{fmt(t.get('availabilityMin'))}%")
         add(f"- 探测点次：总 {int(_num(t.get('pointTotal')))} / "
             f"成功 {int(_num(t.get('pointSucc')))} / "
             f"失败 {int(_num(t.get('pointErr')))} / "
@@ -239,18 +260,21 @@ def generate_data_report(summary, data_dir, begin, end, out):
 def print_brief(summary, data_dir=None):
     """把关键数字打到 stdout，便于对话直接读取"""
     tasks = summary.get("tasks", [])
-    key_from_detail = count_key_steps(data_dir) if data_dir else None
-    key_count = key_from_detail if key_from_detail is not None else \
-        sum(1 for s in summary.get("steps", []) if s.get("keyStep"))
     print("\n===== 数据摘要（对话可读）=====")
     for t in tasks:
+        pts = int(_num(t.get("pointTotal")))
+        av = t.get("availabilityWeighted")
+        av_txt = f"{av}%" if av is not None and pts > 0 else "无数据（该周期平台无采样）"
+        key_from_detail = count_key_steps(data_dir, t.get("id")) if data_dir else None
+        key_count = key_from_detail if key_from_detail is not None else \
+            sum(1 for s in summary.get("steps", []) if s.get("keyStep"))
         print(f"任务：{t.get('name','—')}（ID {t.get('id','—')}）")
-        print(f"  加权可用性：{t.get('availabilityWeighted','—')}%　"
-              f"探测 {int(_num(t.get('pointTotal')))} 次　"
+        print(f"  加权可用性：{av_txt}　"
+              f"探测 {pts} 次　"
               f"成功 {int(_num(t.get('pointSucc')))}　"
               f"失败 {int(_num(t.get('pointErr')))}　超时 {int(_num(t.get('pointTimeout')))}")
-        print(f"  步骤级：{len(summary.get('steps', []))} 步，关键业务 {key_count} 项"
-              + ("（直读 task_detail）" if key_from_detail is not None else ""))
+        print(f"  本任务关键业务 {key_count} 项"
+              + ("（直读任务定义）" if key_from_detail is not None else ""))
 
 
 # ───────────────────────── import-xlsx ─────────────────────────

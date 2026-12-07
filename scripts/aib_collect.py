@@ -216,10 +216,10 @@ def main():
     apps_j = post_json(s, f"app/list/1/500?frUrl={fr}", body={})
     rows = (apps_j.get("data") or {}) if isinstance(apps_j, dict) else {}
     if isinstance(rows, dict):
-        rows = rows.get("resultList") or rows.get("list") or []
+        rows = rows.get("currentPageList") or rows.get("resultList") or rows.get("list") or []
     for a in rows:
         if isinstance(a, dict):
-            app_map[a.get("id")] = a.get("name") or ""
+            app_map[a.get("id")] = a.get("appName") or a.get("name") or ""
     log(f"[apps] 拉到 {len(app_map)} 个应用名")
     json.dump(app_map, open(f"{data}/app_map.json", "w"), ensure_ascii=False, indent=1)
 

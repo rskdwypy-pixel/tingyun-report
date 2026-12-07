@@ -124,6 +124,9 @@ def load(run, task_id):
         dns=avg(nw, "dnsTime"), conn=avg(nw, "connectTime"), ssl=avg(nw, "sslTime"),
         fp=avg(nw, "firstPacketTime"), resp=avg(nw, "responseTime"),
     )
+    for k in ("dns", "conn", "ssl", "fp", "resp", "launch", "cpu", "mem", "flr"):
+        if d.get(k) is None:
+            d[k] = 0.0
     d["nrate"] = round(d["nerr"] / d["nreq"] * 100, 3) if d["nreq"] else 0
     d["crash_rate"] = round(d["crash"] / d["tot"] * 100, 2) if d["tot"] else 0
     # 按日
@@ -374,8 +377,11 @@ def p06():
     else:
         fails = [x for x in D["steps"] if x["err"] > 0]
         names = "、".join(x["name"] for x in fails[:3])
-        finds.append(("01", f"{len(fails)} 个步骤出现失败，共 {D['err']} 次",
-                      f"{names}；失败类型：" + "、".join(f"{t['type']} {t['count']} 次" for t in D["fa"]["types"])))
+        if D.get("fa") and D["fa"].get("types"):
+            detail = "、".join(f"{t['type']} {t['count']} 次" for t in D["fa"]["types"])
+        else:
+            detail = f"超时 {D['timeout']} 次"
+        finds.append(("01", f"{len(fails)} 个步骤出现失败，共 {D['err']} 次", f"{names}；{detail}"))
     finds.append(("02", "应用稳定性" + ("良好，无崩溃无卡顿" if D["crash"] == 0 and D["anr"] == 0
                                         else f"：崩溃 {D['crash']} 次、卡顿 {D['anr']} 次"),
                   f"启动失败 {D['launchfail']} 次；白屏 {D['white_pt']} 标记点"))

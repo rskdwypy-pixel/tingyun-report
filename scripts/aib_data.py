@@ -126,6 +126,28 @@ def _num(v, default=0.0):
         return default
 
 
+def read_network_rows(data_dir, task_id=None):
+    """读 trend_network_*.json 的 tableRow；指定 task_id 时只读该文件"""
+    import glob
+    if not data_dir or not os.path.isdir(data_dir):
+        return []
+    if task_id is not None:
+        paths = [os.path.join(data_dir, f"trend_network_{task_id}.json")]
+    else:
+        paths = sorted(glob.glob(os.path.join(data_dir, "trend_network_*.json")))
+    rows = []
+    for p in paths:
+        if not os.path.isfile(p):
+            continue
+        try:
+            d = load_json(p)
+            rs = (d.get("data") or {}).get("tableRow", []) if isinstance(d, dict) else []
+            rows.extend(rs)
+        except Exception:
+            pass
+    return rows
+
+
 def count_key_steps(data_dir, task_id=None):
     """数关键业务步骤：优先 task_detail.json 的 steps[].text，回退 tasks.json 的 steps[].keyStep。
     两者可能都不在（采集只写部分文件），返回 None 让调用方回退 summary 的 keyStep。"""
@@ -208,6 +230,35 @@ def generate_data_report(summary, data_dir, begin, end, out):
                         f"{int(_num(v.get('pointTotal')))} |")
                 else:
                     add(f"| {k} | {v} |")
+
+        # ── 网络数据（从 trend_network_*.json 读取）──
+        net_rows = read_network_rows(data_dir, t.get("id"))
+        add(f"\n### 网络数据（{len(net_rows)} 个时段）")
+        if net_rows:
+            tot_req = sum(_num(r.get("requestCount")) for r in net_rows)
+            tot_err = sum(_num(r.get("requestErrCount")) for r in net_rows)
+            add(f"- 请求总数：**{int(tot_req)}**　错误总数：**{int(tot_err)}**　"
+                f"错误率：{fmt(tot_err / tot_req * 100 if tot_req else 0, 3)}%")
+            add("| 时段 | DNS ms | 建连 ms | SSL ms | 首包 ms | 响应 ms | 请求数 | 错误数 | 错误率% |")
+            add("|---|---|---|---|---|---|---|---|---|")
+            for r in net_rows:
+                add(f"| {r.get('period','')} | {fmt(r.get('dnsTime'))} | "
+                    f"{fmt(r.get('connectTime'))} | {fmt(r.get('sslTime'))} | "
+                    f"{fmt(r.get('firstPacketTime'))} | {fmt(r.get('responseTime'))} | "
+                    f"{int(_num(r.get('requestCount')))} | {int(_num(r.get('requestErrCount')))} | "
+                    f"{fmt(r.get('requestErrPercent'))} |")
+            # 分段汇总
+            add("\n网络分段汇总（全周期均值 / 最小 / 最大，ms）：")
+            add("| 指标 | 均值 | 最小 | 最大 |")
+            add("|---|---|---|---|")
+            for key, label in [("dnsTime", "DNS 解析"), ("connectTime", "TCP 建连"),
+                               ("sslTime", "SSL 握手"), ("firstPacketTime", "首包时间"),
+                               ("responseTime", "响应时间")]:
+                vals = [_num(r.get(key)) for r in net_rows if r.get(key) not in (None, "")]
+                if vals:
+                    add(f"| {label} | {fmt(sum(vals)/len(vals))} | {fmt(min(vals))} | {fmt(max(vals))} |")
+        else:
+            add("- 该周期平台无网络采样数据")
 
     steps = summary.get("steps", [])
     add(f"\n## 步骤级数据（{len(steps)} 个步骤，keyStep=true 为关键业务）")

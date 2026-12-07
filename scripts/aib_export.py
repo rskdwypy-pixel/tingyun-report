@@ -84,7 +84,7 @@ def freeze(ws, cell="A2"):
 
 
 # ───────────── Excel ─────────────
-def build_excel(summary, uids, begin, end, path):
+def build_excel(summary, uids, begin, end, path, failure=None):
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
 
@@ -230,6 +230,50 @@ def build_excel(summary, uids, begin, end, path):
         r += 1
     autosize(ws)
 
+    # Sheet 7/8: 失败单样本分析（若提供了 failure_analysis）
+    if failure:
+        # Sheet 7: 失败分类汇总
+        ws = wb.create_sheet("失败分类汇总")
+        head = ["失败类型", "样本数", "失败步骤", "根因摘要", "发生时间", "代表样本UID", "单样本链接"]
+        ws.append(head)
+        for t in failure.get("types", []):
+            reps = t.get("representatives") or []
+            rep = reps[0] if reps else {}
+            fs = rep.get("failed_steps") or []
+            fs_txt = "、".join(f"{x.get('index')}:{x.get('name','')}" for x in fs[:3])
+            times = "、".join(s.get("time", "") for s in t.get("samples", [])[:4])
+            sm = t.get("samples") or []
+            ws.append([
+                t.get("type"), t.get("count"), fs_txt, t.get("root_cause"),
+                times, rep.get("uid", ""), rep.get("sample_url", ""),
+            ])
+        style_header(ws)
+        autosize(ws)
+        freeze(ws)
+
+        # Sheet 8: 失败逐类分析（Markdown 段落，逐类一块）
+        ws = wb.create_sheet("失败逐类分析")
+        ws["A1"] = "失败单样本逐类分析（报告核心价值点）"
+        ws["A1"].font = TITLE_FONT
+        r = 3
+        if failure.get("overall"):
+            ws.cell(row=r, column=1, value="总体分析").font = Font(bold=True, color="7A1116")
+            r += 1
+            for line in failure["overall"].splitlines():
+                if line.strip():
+                    ws.cell(row=r, column=1, value=line.strip())
+                    r += 1
+            r += 1
+        for t in failure.get("types", []):
+            ws.cell(row=r, column=1, value=t.get("type", "")).font = Font(bold=True, color="7A1116")
+            r += 1
+            for line in (t.get("analysis") or "").splitlines():
+                if line.strip():
+                    ws.cell(row=r, column=1, value=line.strip())
+                    r += 1
+            r += 1
+        ws.column_dimensions["A"].width = 120
+
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     wb.save(path)
     log(f"excel -> {path} ({len(wb.sheetnames)} sheets)")
@@ -237,7 +281,7 @@ def build_excel(summary, uids, begin, end, path):
 
 
 # ───────────── Agent 数据 ─────────────
-def build_agent_data(summary, uids, begin, end, path):
+def build_agent_data(summary, uids, begin, end, path, failure=None):
     """给 agent 出报告用的紧凑结构化数据：任务/时段/步骤/样本索引"""
     tasks_out = []
     for t in summary.get("tasks", []):
@@ -308,6 +352,7 @@ def build_agent_data(summary, uids, begin, end, path):
         "alarms": summary.get("alarms", []),
         "duration_stats": summary.get("durationStats", {}),
         "definitions": summary.get("口径说明", {}),
+        "failure_analysis": failure,  # 失败单样本分类汇总与逐类分析（报告核心价值点）
         "usage": {
             "build_report": "build_report.py --summary <本文件> ...",
             "drill_sample": "aib_sample.py detail --uid <samples[].task_uid> --st <samples[].st>",
@@ -320,10 +365,10 @@ def build_agent_data(summary, uids, begin, end, path):
     return path
 
 
-def export_all(summary, uids, begin, end, excel_path, agent_data_path):
+def export_all(summary, uids, begin, end, excel_path, agent_data_path, failure=None):
     """同时导出两份产物（供 aib_data.fetch 末尾调用）"""
-    build_excel(summary, uids, begin, end, excel_path)
-    build_agent_data(summary, uids, begin, end, agent_data_path)
+    build_excel(summary, uids, begin, end, excel_path, failure)
+    build_agent_data(summary, uids, begin, end, agent_data_path, failure)
     return excel_path, agent_data_path
 
 
@@ -336,13 +381,15 @@ def main():
     ap.add_argument("--end", required=True)
     ap.add_argument("--excel", required=True, help="用户可读 Excel 输出路径")
     ap.add_argument("--agent-data", required=True, help="agent 数据 JSON 输出路径")
+    ap.add_argument("--failure", default="", help="失败单样本分析 JSON（failure_analysis.json），可选")
     args = ap.parse_args()
 
     summary = load_json(args.summary)
     if not summary:
         sys.exit(f"[FATAL] summary.json 不存在：{args.summary}")
     uids = load_json(args.uids)
-    export_all(summary, uids, args.begin, args.end, args.excel, args.agent_data)
+    failure = load_json(args.failure)
+    export_all(summary, uids, args.begin, args.end, args.excel, args.agent_data, failure)
     print(f"Excel: {args.excel}")
     print(f"Agent数据: {args.agent_data}")
 

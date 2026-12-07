@@ -176,6 +176,27 @@ def main():
         return f"{len(wb.sheetnames)} sheets + agent_data"
     check("aib_export 双产物", t_export)
 
+    # 5c. 失败分析结构（用 fixture，不联网）
+    print("\n[5c] 失败分析结构")
+    def t_failure():
+        sys.path.insert(0, HERE)
+        import aib_failure_analysis as fa
+        faxture = {"types": [{"type": "超时", "count": 2, "analysis": "### 超时\n- 失败步骤 11",
+                              "root_cause": "步骤等待超时"}],
+                   "summary": {"超时": 2}, "overall": "### 总体\n- 失败 2 个",
+                   "baseline": {"time": "x", "duration_ms": 100, "task_status": 0,
+                                "error_groups": {}}}
+        fp = os.path.join(tmp, "failure.json")
+        json.dump(faxture, open(fp, "w"), ensure_ascii=False)
+        md = os.path.join(tmp, "failure.md")
+        subprocess.run([sys.executable, os.path.join(HERE, "aib_failure_analysis.py"),
+                        "report", "--analysis", fp, "--out", md],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        txt = open(md, encoding="utf-8").read()
+        assert "超时" in txt and "失败步骤 11" in txt
+        return "分类+归因报告渲染正常"
+    check("aib_failure_analysis", t_failure)
+
     # 6. verify
     print("\n[6] 成品校验")
     def t_verify():

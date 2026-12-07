@@ -321,8 +321,9 @@ def analyze_sample(details, uid, st):
     reqerr = err.get("requestError") or []
     if reqerr:
         ne = ((reqerr[0].get("errorAnalysis") or {}).get("networkError") or [{}])[0]
-        add(f"4. 启动阶段存在请求错误：{ne.get('requestUrl','')} HTTP {ne.get('httpCode')} "
-            "（该请求为容器内健康检查地址 127.0.0.1:8100，通常不影响业务判定）。")
+        url = ne.get("requestUrl", "")
+        note = "（容器内健康检查地址，通常不影响业务判定）" if "127.0.0.1" in url else ""
+        add(f"4. 存在请求错误：{url} HTTP {ne.get('httpCode')} {note}".rstrip())
     add("")
     return "\n".join(L)
 

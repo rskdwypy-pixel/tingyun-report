@@ -31,6 +31,7 @@ metadata:
     - 交付前用语审计与几何校验
     - 单样本分析（uid 提取 + 超时归因）
     - 双产物导出（用户可读 Excel + agent 数据 JSON）
+    - 失败样本分类汇总与逐类根因分析
 ---
 
 # 听云 AIB 报告生产 Skill
@@ -55,6 +56,7 @@ metadata:
 | 12 | 登录耗时分析页 | 逐片耗时+网络分段+横向对照分析 | "登录耗时太长，分析一下原因" | 二/三 |
 | 13 | 交付前审计 | 客户用语扫描、页码连续、文本溢出、几何越界校验 | （自动执行，无需触发） | 全局 |
 | 14 | 单样本分析 | 散点图列失败样本 uid → 读单样本内容（错误分析/网络瀑布/步骤）做超时归因 | "分析一下这个超时样本的原因" | 一 |
+| 15 | 失败样本分类分析 | 先读正常样本基线 → 失败样本按类型分类汇总 → 每类逐类分析，写入 Excel 新 sheet 与 agent 数据 | "把失败样本分类分析一下，这是报告重点" | 一 |
 
 **列出能力**：用户问"这个 skill 能做什么 / 包含哪些技能"时，直接把上表 13 项按模块分组复述，不要展开规则细节。
 
@@ -173,6 +175,28 @@ PY="${PYTHON:-python3}"
 **单样本详情**：拿到 uid 后用 `POST aib-report-data/scatter-sample-{task|error|step|network-all|network-waterfall|performance-series}-collect`，body `{taskUID, st:st-1800000, et:st+1800000}`。其中 error-collect 的 `timeout/stepLongTime/requestError/slowRequest` 等分组直接给出平台诊断描述与具体请求 URL/HTTP 码/各段耗时——这是超时归因的核心证据。单样本 URL：`https://wukong1.tingyun.com/aib-web#/single-sample2/{uid}/{st-1800000}/{st+1800000}/1`。
 
 **归因纪律**：只陈述平台诊断原文与实测数据（网络延时/丢包率/慢请求/错误码），不臆断原因。本次 adidas 超时样本结论模板：平台诊断网络延时 13ms/丢包 0%（网络好）→ 超时发生在步骤 3「清空购物袋」→ 该步骤无慢请求/网络错误 → 判定为页面元素等待超时而非网络传输问题。
+
+### 技能一之附二：失败样本分类汇总与逐类分析（报告核心价值点）
+
+采集自动执行（有失败样本时）：`fetch` 在拉完 uid 后、导出前，自动调用 `aib_failure_analysis.py analyze`——
+先读一个正常样本做基线（优先 normal，否则取耗时最短的 process_error），再把失败样本按 `errName` 分类
+（如「超时(白屏,网络错误)」「崩溃(白屏,网络错误)」），每类抽代表样本读详情，产出分类汇总 + 逐类根因分析。
+
+产物落点在两份交付物里：
+- Excel 增加 `失败分类汇总`（类型/数量/失败步骤/根因摘要/样本UID/链接）与 `失败逐类分析`（总体分析 + 每类分析段落）两个 sheet；
+- `agent_data.json` 增加 `failure_analysis` 字段（baseline / summary / types[].analysis+root_cause / overall），供出报告时直接引用。
+
+单独重跑：
+```bash
+"$PY" "$SKILL_DIR/scripts/aib_failure_analysis.py" analyze \
+  --uids "$RUN/uids_all.json" --state "$RUN/state.json" \
+  --begin ... --end ... --out "$RUN/failure_analysis.json"
+"$PY" "$SKILL_DIR/scripts/aib_failure_analysis.py" report \
+  --analysis "$RUN/failure_analysis.json" --out "$RUN/failure_analysis.md"
+```
+
+**分析纪律**：先基线后失败，区分「普遍过程问题」（如白屏、静态资源 404——正常样本也有）与「直接导致失败的步骤」；
+根因只陈述平台诊断原文与实测证据（失败步骤、网络延时/丢包率、HTTP 码、慢请求），不臆断。
 
 ### 辅助数据子命令（为后续报告服务）
 
@@ -348,6 +372,6 @@ PY="${PYTHON:-python3}"
 2. `references/听云AIB平台数据接口全量清单.md` —— 59 接口字典 + CAS 登录机制
 3. `references/听云AIB报告_AI执行方案.md` —— 采集/口径/校验全部实测细节
 4. `references/听云AIB平台数据采集与报告编写经验文档.md` —— 指标字段字典
-5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_export.py（双产物导出）/ selftest.py（离线自检）
+5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_failure_analysis.py（失败分类分析）/ aib_export.py（双产物导出）/ selftest.py（离线自检）
 
 > 平台账号、会话凭据不随 skill 分发；由用户本轮提供或目标环境的 MCP 配置提供。

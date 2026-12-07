@@ -150,7 +150,31 @@ def cmd_fetch(args):
             uids_merged["samples"].extend(d.get("samples", []))
         save_json(uids_merged, os.path.join(run_dir, "uids_all.json"))
 
-    # ── 双产物导出：用户可读 Excel + agent 数据 ──
+    # ── 失败单样本分类分析（有失败样本才做）：先基线再逐类分析 ──
+    analysis_path = None
+    failure_script = os.path.join(HERE, "aib_failure_analysis.py")
+    if uids_merged and uids_merged.get("status_summary", {}).get("timeout", 0) + \
+            uids_merged.get("status_summary", {}).get("crash_fail", 0) > 0:
+        if os.path.isfile(failure_script):
+            analysis_path = os.path.join(run_dir, "failure_analysis.json")
+            state_path = args.state or os.path.join(run_dir, "state.json")
+            cmd5 = [sys.executable, failure_script, "analyze",
+                    "--uids", os.path.join(run_dir, "uids_all.json"),
+                    "--state", state_path,
+                    "--begin", args.begin, "--end", args.end,
+                    "--out", analysis_path]
+            if args.username:
+                cmd5 += ["--username", args.username]
+            if args.password:
+                cmd5 += ["--password", args.password]
+            try:
+                log("failure analysis: " + " ".join(cmd5))
+                subprocess.run(cmd5, check=True, stdout=subprocess.DEVNULL)
+            except Exception as e:
+                log(f"失败分析跳过：{e}")
+                analysis_path = None
+
+    # ── 双产物导出：用户可读 Excel + agent 数据（含失败分析）──
     excel_path = os.path.join(run_dir, "采集数据_用户可读.xlsx")
     agent_data_path = os.path.join(run_dir, "agent_data.json")
     export_script = os.path.join(HERE, "aib_export.py")
@@ -161,6 +185,8 @@ def cmd_fetch(args):
                 "--excel", excel_path, "--agent-data", agent_data_path]
         if uids_merged:
             cmd4 += ["--uids", os.path.join(run_dir, "uids_all.json")]
+        if analysis_path:
+            cmd4 += ["--failure", analysis_path]
         log("export: " + " ".join(cmd4))
         subprocess.run(cmd4, check=True)
 
@@ -169,7 +195,9 @@ def cmd_fetch(args):
     print(f"\n详细数据报告 -> {report_path}")
     print(f"汇总数据（唯一数据源） -> {summary_path}")
     print(f"用户可读 Excel -> {excel_path}")
-    print(f"Agent 数据（出报告用） -> {agent_data_path}")
+    print(f"Agent 数据（出报告用，含失败分析） -> {agent_data_path}")
+    if analysis_path:
+        print(f"失败单样本分析 -> {analysis_path}")
     return summary_path
 
 

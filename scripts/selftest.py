@@ -159,6 +159,23 @@ def main():
         return f"{n} 页"
     check("build_report", t_build)
 
+    # 5b. 双产物导出
+    print("\n[5b] 双产物导出")
+    def t_export():
+        out = os.path.join(tmp, "agent_data.json")
+        xl = os.path.join(tmp, "data.xlsx")
+        subprocess.run([sys.executable, os.path.join(HERE, "aib_export.py"),
+                        "--summary", os.path.join(tmp, "summary.json"),
+                        "--begin", "2026-12-02", "--end", "2026-12-04",
+                        "--excel", xl, "--agent-data", out],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        import openpyxl
+        wb = openpyxl.load_workbook(xl)
+        d = json.load(open(out, encoding="utf-8"))
+        assert "单样本清单" in wb.sheetnames and "samples" in d
+        return f"{len(wb.sheetnames)} sheets + agent_data"
+    check("aib_export 双产物", t_export)
+
     # 6. verify
     print("\n[6] 成品校验")
     def t_verify():

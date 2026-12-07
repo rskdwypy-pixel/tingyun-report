@@ -111,10 +111,65 @@ def cmd_fetch(args):
     report_path = os.path.join(run_dir, "data_report.md")
     generate_data_report(summary, data_dir, args.begin, args.end, report_path)
 
+    # ── 采集样本 uid（散点图），供用户下钻与报告引用 ──
+    sample_script = os.path.join(HERE, "aib_sample.py")
+    uid_files = []
+    if os.path.isfile(sample_script):
+        for t in summary.get("tasks", []):
+            tid = t.get("id")
+            if not tid or int(_num(t.get("pointTotal"))) == 0:
+                continue
+            uid_path = os.path.join(run_dir, f"uids_{tid}.json")
+            cmd3 = [sys.executable, sample_script, "uids",
+                    "--task-id", str(tid), "--begin", args.begin, "--end", args.end,
+                    "--steps", str(t.get("stepCount") or 17),
+                    "--out", uid_path]
+            state_path = args.state or os.path.join(run_dir, "state.json")
+            cmd3 += ["--state", state_path]
+            if args.username:
+                cmd3 += ["--username", args.username]
+            if args.password:
+                cmd3 += ["--password", args.password]
+            try:
+                log(f"uids task {tid}")
+                subprocess.run(cmd3, check=True, stdout=subprocess.DEVNULL)
+                if os.path.isfile(uid_path):
+                    uid_files.append(uid_path)
+            except Exception as e:
+                log(f"uids task {tid} 失败（跳过样本清单）：{e}")
+    # 合并多任务 uid 清单
+    uids_merged = None
+    if uid_files:
+        uids_merged = {"task_id": "multi", "total_samples": 0,
+                       "status_summary": {}, "samples": []}
+        for f in uid_files:
+            d = load_json(f)
+            uids_merged["total_samples"] += d.get("total_samples", 0)
+            for k, v in d.get("status_summary", {}).items():
+                uids_merged["status_summary"][k] = uids_merged["status_summary"].get(k, 0) + v
+            uids_merged["samples"].extend(d.get("samples", []))
+        save_json(uids_merged, os.path.join(run_dir, "uids_all.json"))
+
+    # ── 双产物导出：用户可读 Excel + agent 数据 ──
+    excel_path = os.path.join(run_dir, "采集数据_用户可读.xlsx")
+    agent_data_path = os.path.join(run_dir, "agent_data.json")
+    export_script = os.path.join(HERE, "aib_export.py")
+    if os.path.isfile(export_script):
+        cmd4 = [sys.executable, export_script,
+                "--summary", summary_path,
+                "--begin", args.begin, "--end", args.end,
+                "--excel", excel_path, "--agent-data", agent_data_path]
+        if uids_merged:
+            cmd4 += ["--uids", os.path.join(run_dir, "uids_all.json")]
+        log("export: " + " ".join(cmd4))
+        subprocess.run(cmd4, check=True)
+
     # 把关键数字摘要打到 stdout，对话可直接读到
     print_brief(summary, data_dir)
     print(f"\n详细数据报告 -> {report_path}")
     print(f"汇总数据（唯一数据源） -> {summary_path}")
+    print(f"用户可读 Excel -> {excel_path}")
+    print(f"Agent 数据（出报告用） -> {agent_data_path}")
     return summary_path
 
 

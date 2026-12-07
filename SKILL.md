@@ -30,6 +30,7 @@ metadata:
     - 登录耗时分析页
     - 交付前用语审计与几何校验
     - 单样本分析（uid 提取 + 超时归因）
+    - 双产物导出（用户可读 Excel + agent 数据 JSON）
 ---
 
 # 听云 AIB 报告生产 Skill
@@ -40,7 +41,7 @@ metadata:
 
 | # | 能力 | 一句话 | 自然语言触发示例 | 模块 |
 |---|---|---|---|---|
-| 1 | 查询下载整理平台数据 | 账密+任务/应用+周期 → 列任务确认 → 采集 → 详细数据报告（data_report.md + 对话摘要） | "用我的账号查一下秦农银行 12-02 到 12-04 的数据" | 一 |
+| 1 | 查询下载整理平台数据 | 账密+任务/应用+周期 → 列任务确认 → 采集 → 双产物（用户可读 Excel + agent_data.json）+ 详报 + 单样本 uid | "用我的账号查一下秦农银行 12-02 到 12-04 的数据" | 一 |
 | 2 | 导出文件导入 | 解析平台导出的 xlsx 明细（网络错误等），聚合统计 | "这三个 xlsx 是网络错误明细，统计一下" | 一 |
 | 3 | 成品 deck 回读 | 读取用户成品 PPT 的全部文本/坐标，抽取已确认数值作口径锚点 | "以我这份最终报告的数据为准" | 一 |
 | 4 | 口径校验 | 加权可用性、任务级/步骤级差异、警报三层闭合等硬校验 | （自动执行，无需触发） | 一 |
@@ -133,11 +134,21 @@ PY="${PYTHON:-python3}"
 也可用 `--task-name "秦农银行"`（子串）或 `--app-name "秦农"`（该应用下全部任务）；
 多个任务重复传 `--task-id` / `--task-name`。
 
-**第 3 步 · 读详细数据报告**（产出即在此，对话与文件双可读）：
-- 对话 stdout 直接打印「数据摘要」：每个任务的加权可用性、探测/成功/失败/超时次数、步骤数与关键业务数。
-- 落盘 `$RUN/data_report.md`：任务总体可用性、分时段明细表（23 时段 × 可用性/点次/耗时/启动/CPU/内存/丢帧）、按月汇总、18 个步骤逐项表、警报清单、持续时长统计、口径说明、采集完备性（0 行项标注）。
-- 落盘 `$RUN/summary.json`：下游模块二/三的唯一数据源。
-- 落盘 `$RUN/data/*.json`：原始趋势（task/step/error/network）+ 步骤级 + 概览 + 警报 + 任务定义。
+**第 3 步 · 读两份交付产物**（fetch 一次跑完自动生成，无需额外命令）：
+
+| 产物 | 路径 | 用途 |
+|---|---|---|
+| 用户可读 Excel | `$RUN/采集数据_用户可读.xlsx` | 6 sheet：报告说明 / 任务总览 / 分时段明细 / 步骤明细 / **单样本清单** / 口径说明；可用性按绿(100%)/黄(≥95%)/红(<95%)着色，样本按状态着色，全量单样本含 uid 与下钻链接 |
+| Agent 数据 | `$RUN/agent_data.json` | 给后续出报告的 agent 使用：tasks/buckets/steps/samples 结构化数组，每个样本带 `task_uid`+`st`+`detail_cli`，可直接 `aib_sample.py detail --uid ... --st ...` 下钻 |
+
+同时落盘：`$RUN/data_report.md`（对话可读详报）、`$RUN/summary.json`（口径数据源）、`$RUN/uids_all.json`（样本 uid 清单）、`$RUN/data/*.json`（原始趋势/步骤/概览/警报/任务定义）。
+
+单独重新导出两份产物（不重新采集）：
+```bash
+"$PY" "$SKILL_DIR/scripts/aib_export.py" --summary "$RUN/summary.json" \
+  --uids "$RUN/uids_all.json" --begin ... --end ... \
+  --excel "$RUN/采集数据_用户可读.xlsx" --agent-data "$RUN/agent_data.json"
+```
 
 关键业务数直读 `task_detail.json` 的 steps[].text 里 `keyStep:true`（summary 的 keyStep 字段常为空，已内建修复）。
 
@@ -337,6 +348,6 @@ PY="${PYTHON:-python3}"
 2. `references/听云AIB平台数据接口全量清单.md` —— 59 接口字典 + CAS 登录机制
 3. `references/听云AIB报告_AI执行方案.md` —— 采集/口径/校验全部实测细节
 4. `references/听云AIB平台数据采集与报告编写经验文档.md` —— 指标字段字典
-5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ selftest.py（离线自检）
+5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_export.py（双产物导出）/ selftest.py（离线自检）
 
 > 平台账号、会话凭据不随 skill 分发；由用户本轮提供或目标环境的 MCP 配置提供。

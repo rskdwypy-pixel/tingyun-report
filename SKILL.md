@@ -331,7 +331,9 @@ SKILL_DIR="$PROJECT/ppt-master/skills/ppt-master"
 - **测试说明必含节点维度**：城市 / 机型 / 运营商 / 网络 / 系统版本分布（来自 enrich.devices）
 - **性能章**：数据全优则只出 KPI 页 + 一句评价；有异常分片或指标偏高（CPU>10% / 内存>300MB / 启动>2s / 丢帧>5%）则出性能分析页，逐指标给结论（偏离片 / 水平评级 / 成因）
 - **网络章**：有请求错误则出网络错误明细页，按 URL × 状态码统计（次数 / 占比），右侧按状态码汇总 + 错误分析
-- **失败分析页**：一失败类型一页——类型 / 次数 / 发生时间 / 平台诊断 / 失败步骤耗时 / 关联请求错误码 / 分析结论 / 单样本链接
+- **失败分析页（六类证据交叉验证，信合成品水准）**：一失败类型一页——左侧**故障截图**（`<image>` 引用 `images/ev_<uid8>_1.jpg`，标注视频大小）+ 右侧六类证据面板：① 脚本日志（taskLog 的失败原话，第一证据：等待的预期文本/控件路径）② 屏幕现场（失败时 OCR 识别到的文字）③ 网络数据（ping 均值/峰值/丢包 + 异常请求）④ 性能数据（失败步骤窗口内 CPU/FPS/内存 均值/峰值）⑤ 平台诊断 ⑥ 关联请求错误码；底部综合结论按"脚本原因 → 排除/确认网络 → 屏幕现场 → 设备状态"链条组织，数据由 `aib_evidence.py` 产出。
+- **证据采集**：`gen_report.py --state` 对每类失败的代表样本自动调 `aib_evidence.py`（截图下载 / 视频 / taskLog / ping 序列 / 性能序列 / 请求级网络），落 `$RUN/evidence/<uid8>/`；脚本日志未记录目标文本或 OCR 时，结论用中性表述（"脚本日志未记录目标文本"），不编造
+- **性能判定阈值**（失败窗口内）：CPU 均值>30% 或峰值>60% 报负载偏高；FPS 均值<50 或最低<30 报卡顿；内存>600MB 报偏高——同时满足多条则并列说明"可能影响页面响应"
 - 结论句全部数据驱动（`needs_analysis` / `has_anomaly` / 失败类型数分支），禁止硬编码"全部成功"
 
 **结论句数据驱动**：概览页"关键发现"、总结页"主要结论"按实际数据生成（全成功 / 有失败 / 崩溃 等分支），不硬编码。
@@ -432,6 +434,6 @@ SKILL_DIR="$PROJECT/ppt-master/skills/ppt-master"
 2. `references/听云AIB平台数据接口全量清单.md` —— 59 接口字典 + CAS 登录机制
 3. `references/听云AIB报告_AI执行方案.md` —— 采集/口径/校验全部实测细节
 4. `references/听云AIB平台数据采集与报告编写经验文档.md` —— 指标字段字典
-5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_failure_analysis.py（失败分类分析）/ aib_export.py（双产物导出）/ normalize_data.py（格式适配）/ build_from_template.py（模板生成）/ gen_report.py（ppt-master SVG 生成器，主路线）/ aib_enrich.py（报告增强采集）/ selftest.py（离线自检）
+5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_failure_analysis.py（失败分类分析）/ aib_export.py（双产物导出）/ normalize_data.py（格式适配）/ build_from_template.py（模板生成）/ gen_report.py（ppt-master SVG 生成器，主路线）/ aib_enrich.py（报告增强采集）/ aib_evidence.py（单样本六类证据）/ selftest.py（离线自检）
 
 > 平台账号、会话凭据不随 skill 分发；由用户本轮提供或目标环境的 MCP 配置提供。

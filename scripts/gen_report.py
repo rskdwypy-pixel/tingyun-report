@@ -14,6 +14,7 @@
 """
 import argparse
 import json
+import sys
 import os
 import re
 from collections import defaultdict
@@ -31,6 +32,10 @@ BRANDS = {
 TXT, TXT2 = "#3B4046", "#767D85"
 OK, BAD, WARN = "#1E8449", "#C0392B", "#B9770E"
 NEU, WHITE = "#E7E9EC", "#FFFFFF"
+HERE_ = os.path.dirname(os.path.abspath(__file__))
+_SKILL_SCRIPTS = os.path.expanduser("~/.workbuddy/skills/tingyun-aib-report/scripts")
+if not os.path.isfile(os.path.join(HERE_, "aib_evidence.py")) and os.path.isdir(_SKILL_SCRIPTS):
+    HERE_ = _SKILL_SCRIPTS
 FAM = "Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif"
 BODY = "36 118 1208 572"
 BODY_TOP = "36 108 1208 582"
@@ -119,10 +124,6 @@ def load(run, task_id):
         dns=avg(nw, "dnsTime"), conn=avg(nw, "connectTime"), ssl=avg(nw, "sslTime"),
         fp=avg(nw, "firstPacketTime"), resp=avg(nw, "responseTime"),
     )
-    # 网络指标兜底（无网络数据文件时为 0 而非 None）
-    for k in ("dns", "conn", "ssl", "fp", "resp", "launch", "cpu", "mem", "flr"):
-        if d.get(k) is None:
-            d[k] = 0.0
     d["nrate"] = round(d["nerr"] / d["nreq"] * 100, 3) if d["nreq"] else 0
     d["crash_rate"] = round(d["crash"] / d["tot"] * 100, 2) if d["tot"] else 0
     # 按日
@@ -141,6 +142,18 @@ def load(run, task_id):
 def load_enrich(run):
     p = f"{run}/enrich.json"
     return json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
+
+
+def load_evidence(run, uid):
+    """读 aib_evidence.py 产出：{run}/evidence/<uid前8位>/evidence.json"""
+    p = os.path.join(run, "evidence", uid[:8], "evidence.json")
+    if not os.path.isfile(p):
+        return None
+    ev = json.load(open(p, encoding="utf-8"))
+    # 把证据目录下的截图/视频相对路径记录，供 SVG 引用
+    for sc in ev.get("screenshots", []):
+        sc["abs"] = sc["path"]
+    return ev
 
 
 # ════════════════════ 构件 ════════════════════
@@ -361,11 +374,8 @@ def p06():
     else:
         fails = [x for x in D["steps"] if x["err"] > 0]
         names = "、".join(x["name"] for x in fails[:3])
-        if D.get("fa") and D["fa"].get("types"):
-            detail = "、".join(f"{t['type']} {t['count']} 次" for t in D["fa"]["types"])
-        else:
-            detail = f"超时 {D['timeout']} 次"
-        finds.append(("01", f"{len(fails)} 个步骤出现失败，共 {D['err']} 次", f"{names}；{detail}"))
+        finds.append(("01", f"{len(fails)} 个步骤出现失败，共 {D['err']} 次",
+                      f"{names}；失败类型：" + "、".join(f"{t['type']} {t['count']} 次" for t in D["fa"]["types"])))
     finds.append(("02", "应用稳定性" + ("良好，无崩溃无卡顿" if D["crash"] == 0 and D["anr"] == 0
                                         else f"：崩溃 {D['crash']} 次、卡顿 {D['anr']} 次"),
                   f"启动失败 {D['launchfail']} 次；白屏 {D['white_pt']} 标记点"))
@@ -668,57 +678,88 @@ def p18b(no):
     return s + '  </g>\n' + foot(no)
 
 
-def p_fail(no, idx, typ):
-    """失败分析页（成品 P10–P13 风格）：一类型一页"""
+def p_fail(no, idx, typ, ev=None):
+    """失败分析页（信合成品 P10–P13 水准）：左截图证据 + 右六类证据交叉分析"""
     reps = typ.get("representatives") or []
     r = reps[0] if reps else {}
     fs = r.get("failed_steps") or []
     fs_txt = "、".join(f"步骤 {x['index']}「{x['name']}」" for x in fs[:2]) or "—"
-    net = r.get("network_errors") or []
     s = head("content") + title(f"失败分析（{idx}）：{fs_txt}")
     s += f'  <g id="fail-body" data-pptx-bounds="{BODY}">\n'
-    # 左：失败构成
-    s += rect(52, 118, 380, 190, C["L"])
-    s += txt(76, 150, "失败类型", 13, C["D"], True)
-    s += txt(76, 200, typ["type"], 26, BAD, True)
-    s += txt(76, 236, f"共 {typ['count']} 次", 15, TXT)
-    s += txt(76, 274, " · ".join(x["time"][5:16] for x in typ["samples"][:3]), 11.5, TXT2)
-    # 平台诊断
-    s += rect(52, 326, 380, 220, C["PALE"], C["LINE"])
-    s += txt(76, 356, "平台诊断", 13, C["D"], True)
-    diag = (r.get("diagnosis") or "无").replace("监测设备在执行该步骤时的", "")
-    s += para(76, 388, [diag[i:i+18] for i in range(0, len(diag), 18)] or ["—"], 12.5, TXT, 26)
-    s += txt(76, 470, "失败步骤耗时", 12.5, TXT2)
-    if fs:
-        s += txt(76, 500, f"{fs[0].get('time_consume_ms', 0):,} ms", 20, WARN, True)
-    # 右：关联网络错误
-    s += rect(452, 118, 776, 428, WHITE, C["LINE"])
-    s += txt(476, 150, "关联网络请求（错误码）", 14, C["D"], True)
-    y = 186
-    seen = set()
-    for ne in net:
-        key = (ne["url"][:60], ne["http_code"])
-        if key in seen:
-            continue
-        seen.add(key)
-        code = str(ne["http_code"])
-        cc = BAD if code.startswith("5") or code in ("902", "903") else WARN
-        s += txt(476, y, code, 15, cc, True)
-        s += txt(530, y, ne["url"][:72], 11.5, TXT)
-        y += 34
-        if y > 500:
-            break
-    if not net:
-        s += txt(476, y, "该步骤未捕获到网络错误", 12.5, TXT2)
-    # 归因
-    s += rect(52, 564, 1176, 96, C["L"])
-    s += txt(76, 594, "分析结论", 13, C["D"], True)
-    concl = typ.get("root_cause", "")
-    s += para(76, 622, [concl[:60], concl[60:120]] if len(concl) > 60 else [concl], 12.5, TXT, 24)
+    A = (ev or {}).get("analysis") or {}
+
+    # ── 左：故障截图（有则嵌图，无则占位框）──
+    shots = (ev or {}).get("screenshots") or []
+    sx, sy, sw_, sh_ = 52, 118, 270, 500
+    if shots:
+        img_name = shots[0].get("svg_name") or os.path.basename(shots[0]["path"])
+        s += f'    <image href="../images/{img_name}" x="{sx}" y="{sy}" width="{sw_}" height="{sh_}" preserveAspectRatio="xMidYMid meet"/>\n'
+        s += f'    <rect x="{sx}" y="{sy}" width="{sw_}" height="{sh_}" fill="none" stroke="{C["LINE"]}" stroke-width="1"/>\n'
+    else:
+        s += rect(sx, sy, sw_, sh_, C["PALE"], C["LINE"])
+        s += txt(sx + sw_ / 2, sy + sh_ / 2, "无截图", 13, TXT2, anchor="middle")
+    vid = (ev or {}).get("video")
+    s += txt(sx, sy + sh_ + 22, "故障截图" + ("　·　故障视频 " + f"{vid['bytes']//1024} KB" if vid else ""), 11.5, TXT2)
+
+    # ── 右上：类型 / 次数 / 时间 ──
+    rx = 348
+    s += rect(rx, 118, 880, 72, C["L"])
+    s += txt(rx + 20, 148, typ["type"], 17, BAD, True)
+    s += txt(rx + 20, 176, f"共 {typ['count']} 次　·　" + " · ".join(x["time"][5:16] for x in typ["samples"][:3]), 11.5, TXT2)
+    cost = fs[0].get("time_consume_ms", 0) if fs else 0
+    s += txt(rx + 860, 156, f"失败步骤耗时 {cost:,} ms", 12.5, WARN, True, "end")
+
+    # ── 右中：六类证据面板（2 列 × 3 行）──
+    cards = []
+    # ① 脚本日志（第一证据）
+    script = A.get("script_failure") or []
+    expect = A.get("expected_text")
+    cards.append(("① 脚本日志", "判定失败的第一证据",
+                  [f"等待预期文本「{expect}」超时未出现" if expect else (script[0][:40] if script else "无失败记录")]
+                  + [x[:44] for x in script[1:2]], BAD if script else TXT2))
+    # ② 屏幕现场（OCR）
+    screen = A.get("screen_at_failure") or []
+    cards.append(("② 屏幕现场（OCR）", "失败时屏幕识别到的文字",
+                  ["、".join(screen[:8]) + ("…" if len(screen) > 8 else "")] if screen else ["无 OCR 记录"], TXT))
+    # ③ 网络（ping + 请求）
+    net = A.get("network") or {}
+    cards.append(("③ 网络数据", net.get("verdict", ""),
+                  [f"ping 均值 {net.get('ping_avg_ms') or 0:.0f} ms / 峰值 {net.get('ping_max_ms') or 0:.0f} ms，丢包 {net.get('packet_loss_pct') or 0}%"] +
+                  ([f"异常请求 {net['bad_detail'][0]['url'][:38]} HTTP {net['bad_detail'][0]['http']}"] if net.get("bad_detail") else []), OK))
+    # ④ 性能序列（失败窗口内）
+    perf = A.get("perf_in_failed_step") or {}
+    pl = []
+    if perf.get("cpu"): pl.append(f"CPU 均值 {perf['cpu']['avg']:.1f}% / 峰值 {perf['cpu']['max']:.1f}%")
+    if perf.get("fps"): pl.append(f"帧率均值 {perf['fps']['avg']:.1f} / 最低 {perf['fps']['min']:.1f}")
+    if perf.get("mem"): pl.append(f"内存均值 {perf['mem']['avg']:.0f} MB")
+    cards.append(("④ 性能数据", A.get("perf_note", ""), pl or ["无采样"], OK if "正常" in A.get("perf_note", "") else WARN))
+    # ⑤ 平台诊断
+    diag = (r.get("diagnosis") or "").replace("监测设备在执行该步骤时的", "")
+    cards.append(("⑤ 平台诊断", "监测设备侧网络质量", [diag[:60]] if diag else ["无"], TXT2))
+    # ⑥ 关联请求
+    ne = (r.get("network_errors") or [])[:3]
+    cards.append(("⑥ 关联请求", "失败步骤内的错误请求",
+                  [f"{x['url'].split('/')[2][:30]} HTTP {x['http_code']}" for x in ne] or ["无错误请求"], TXT2))
+
+    cw, ch, gx, gy = 430, 108, 20, 12
+    for i, (h_, sub, lines, col) in enumerate(cards):
+        x = rx + (i % 2) * (cw + gx)
+        y = 206 + (i // 2) * (ch + gy)
+        s += rect(x, y, cw, ch, C["PALE"], C["LINE"])
+        s += f'    <rect x="{x}" y="{y}" width="4" height="{ch}" fill="{col}"/>\n'
+        s += txt(x + 18, y + 24, h_, 12.5, C["D"], True)
+        s += txt(x + 18 + w(h_, 12.5) + 10, y + 24, sub[:30], 10, TXT2)
+        s += para(x + 18, y + 50, [l[:46] for l in lines][:3], 11, TXT, 20)
+
+    # ── 底部：综合结论 ──
+    s += rect(52, 636, 1176, 50, C["L"])
+    s += txt(76, 656, "综合结论", 12, C["D"], True)
+    concl = A.get("conclusion") or typ.get("root_cause", "")
+    s += txt(150, 656, concl[:80], 11, TXT)
+    s += txt(150, 676, concl[80:160], 11, TXT)
     # 单样本链接
     if typ["samples"]:
-        s += txt(52, 678, f"单样本链接：{typ['samples'][0]['sample_url']}", 10, TXT2, op=None) \
-            if False else f'  <text x="52" y="678" font-size="10" fill="{TXT2}">单样本链接：{esc(typ["samples"][0]["sample_url"])}</text>\n'
+        s += f'  <text x="52" y="700" font-size="9.5" fill="{TXT2}">单样本链接：{esc(typ["samples"][0]["sample_url"])}</text>\n'
     return s + '  </g>\n' + foot(no)
 
 
@@ -920,8 +961,34 @@ def build(args):
              p08(), p09()]
     n = 10
     if has_fail:
+        import shutil, subprocess
+        ev_dir = os.path.join(args.run, "evidence")
+        images_dir = os.path.join(os.path.dirname(args.out.rstrip("/")), "images")
+        os.makedirs(images_dir, exist_ok=True)
         for i, typ in enumerate(D["fa"]["types"], 1):
-            pages.append(p_fail(n, i, typ)); n += 1
+            ev = None
+            reps = typ.get("representatives") or []
+            if reps and args.state:
+                # 对代表样本采集六类证据（已采则复用）
+                uid = reps[0].get("uid"); st = reps[0].get("st")
+                ejson = os.path.join(ev_dir, (uid or "x")[:8], "evidence.json")
+                if uid and not os.path.isfile(ejson):
+                    try:
+                        subprocess.run([sys.executable, os.path.join(HERE_, "aib_evidence.py"),
+                                        "--state", args.state, "--uid", uid, "--st", str(st),
+                                        "--out", os.path.join(ev_dir, uid[:8])],
+                                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=240)
+                    except Exception as ex:
+                        print(f"[gen_report] evidence {uid[:8]} 采集失败：{ex}", file=sys.stderr)
+                if os.path.isfile(ejson):
+                    ev = json.load(open(ejson, encoding="utf-8"))
+                    for si, sc in enumerate(ev.get("screenshots", [])):
+                        if os.path.isfile(sc["path"]):
+                            dst = os.path.join(images_dir, f"ev_{uid[:8]}_{si+1}.jpg")
+                            if not os.path.isfile(dst):
+                                shutil.copy2(sc["path"], dst)
+                            sc["svg_name"] = os.path.basename(dst)
+            pages.append(p_fail(n, i, typ, ev)); n += 1
     pages.append(section(n, "03", "业务可用性与失败分析", "关键业务可用性 / 关键业务耗时")); n += 1
     pages.append(p12()); pages.append(p13()); n += 2
     pages.append(section(n, "04", "性能分析", "应用性能" + (" / 性能分析" if need_perf else ""))); n += 1
@@ -954,6 +1021,7 @@ def main():
     ap.add_argument("--title", required=True)
     ap.add_argument("--org", default="北京基调听云网络股份有限公司")
     ap.add_argument("--cycle", default="")
+    ap.add_argument("--state", default="", help="会话 state.json（采集失败样本证据用）")
     ap.add_argument("--out", required=True)
     build(ap.parse_args())
 

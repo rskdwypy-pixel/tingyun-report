@@ -29,6 +29,7 @@ metadata:
     - 网络错误分析页
     - 登录耗时分析页
     - 交付前用语审计与几何校验
+    - 单样本分析（uid 提取 + 超时归因）
 ---
 
 # 听云 AIB 报告生产 Skill
@@ -52,6 +53,7 @@ metadata:
 | 11 | 网络错误分析页 | 按 URL/状态码/异常类型聚合错误明细成页 | "P22 加网络错误分析" | 二/三 |
 | 12 | 登录耗时分析页 | 逐片耗时+网络分段+横向对照分析 | "登录耗时太长，分析一下原因" | 二/三 |
 | 13 | 交付前审计 | 客户用语扫描、页码连续、文本溢出、几何越界校验 | （自动执行，无需触发） | 全局 |
+| 14 | 单样本分析 | 散点图列失败样本 uid → 读单样本内容（错误分析/网络瀑布/步骤）做超时归因 | "分析一下这个超时样本的原因" | 一 |
 
 **列出能力**：用户问"这个 skill 能做什么 / 包含哪些技能"时，直接把上表 13 项按模块分组复述，不要展开规则细节。
 
@@ -138,6 +140,28 @@ PY="${PYTHON:-python3}"
 - 落盘 `$RUN/data/*.json`：原始趋势（task/step/error/network）+ 步骤级 + 概览 + 警报 + 任务定义。
 
 关键业务数直读 `task_detail.json` 的 steps[].text 里 `keyStep:true`（summary 的 keyStep 字段常为空，已内建修复）。
+
+### 技能一之附：单样本分析（uids + detail 两步）
+
+用户要分析某个超时/崩溃/失败的具体原因时，用 `aib_sample.py` 两步（2026-12-07 实战打通）：
+
+```bash
+# 第 1 步：按任务+时间列出样本 uid + 状态色，可只取失败类
+"$PY" "$SKILL_DIR/scripts/aib_sample.py" uids \
+  --task-id 8439 --begin 2026-12-05 --end 2026-12-07 \
+  --state "$RUN/state.json" --status timeout --out "$RUN/timeout_uids.json"
+
+# 第 2 步：按 uid + st 读单样本完整内容并自动归因
+"$PY" "$SKILL_DIR/scripts/aib_sample.py" detail \
+  --uid "<taskUID>" --st <毫秒时间戳> \
+  --state "$RUN/state.json" --out "$RUN/timeout_analysis.md"
+```
+
+**状态色与 UID 来源**：散点图接口 `POST report-data/scatter/task/chart-json-original/single-1`（cond 用 SKILL 内置的 SCATTER_COND，`currentChart=scatter`），返回 `data` 按颜色分组，每点 `[时间戳, 耗时, taskUID, tooltip]`——第 3 个元素就是 uid。颜色语义（用户 2026-12-07 确认）：绿 `#5ad8a6` 正常无过程错误 / 紫 `#9270CA,#945FB9` 正常有过程错误（网络错误/卡顿/白屏）/ 黄 `#F6BD16` 超时 / 红 `#E8684A,#C0392B` 崩溃或失败。配套 `POST report-data/scatter/task/table-json-table/single-1` 返回全部样本明细（含 errName/statusReason）。
+
+**单样本详情**：拿到 uid 后用 `POST aib-report-data/scatter-sample-{task|error|step|network-all|network-waterfall|performance-series}-collect`，body `{taskUID, st:st-1800000, et:st+1800000}`。其中 error-collect 的 `timeout/stepLongTime/requestError/slowRequest` 等分组直接给出平台诊断描述与具体请求 URL/HTTP 码/各段耗时——这是超时归因的核心证据。单样本 URL：`https://wukong1.tingyun.com/aib-web#/single-sample2/{uid}/{st-1800000}/{st+1800000}/1`。
+
+**归因纪律**：只陈述平台诊断原文与实测数据（网络延时/丢包率/慢请求/错误码），不臆断原因。本次 adidas 超时样本结论模板：平台诊断网络延时 13ms/丢包 0%（网络好）→ 超时发生在步骤 3「清空购物袋」→ 该步骤无慢请求/网络错误 → 判定为页面元素等待超时而非网络传输问题。
 
 ### 辅助数据子命令（为后续报告服务）
 
@@ -313,6 +337,6 @@ PY="${PYTHON:-python3}"
 2. `references/听云AIB平台数据接口全量清单.md` —— 59 接口字典 + CAS 登录机制
 3. `references/听云AIB报告_AI执行方案.md` —— 采集/口径/校验全部实测细节
 4. `references/听云AIB平台数据采集与报告编写经验文档.md` —— 指标字段字典
-5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / selftest.py（离线自检）
+5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ selftest.py（离线自检）
 
 > 平台账号、会话凭据不随 skill 分发；由用户本轮提供或目标环境的 MCP 配置提供。

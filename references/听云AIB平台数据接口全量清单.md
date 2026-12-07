@@ -4,7 +4,7 @@
 > 逆向日期：2026-10-17 ｜ 工具：REA（Reverse Engineer Anything）v6.5.0 ｜ 目标：wukong1.tingyun.com（基调听云 AIB）
 > 证据 ID：`ev_0834cc8f32057e60964d7a8559ac840e41857061c0e6e765c4faaf2dfccec26b`（REA capture_browser_scenario，62 步全完成，336 事件 0 丢弃）
 > 登录：两种方式（**方式A 标准 CAS 登录，零验证码** / 方式B 管理员代理登录，短信 2FA）见第二章
-> 数据实测：2026-10-17 `TEST_ACCOUNT` 账号，59 个动态接口 49 个返回 200，详见《听云AIB平台数据接口实测报告.md》
+> 数据实测：2026-10-17 `ceshi_my3` 账号，59 个动态接口 49 个返回 200，详见《听云AIB平台数据接口实测报告.md》
 > MCP 封装：本清单全部接口已封装为 AI 可调用的 MCP 工具（自动登录/会话保活），见 `.workbuddy/mcp/tingyun-aib/README.md`
 
 ---
@@ -16,7 +16,7 @@
 | 工具 | REA v6.5.0（github.com/morluto/rea，npm 包 `rea-agents`，MIT） |
 | 分析模式 | `capture-browser-scenario` connect 模式（连接本机 Chrome CDP 调试端口） |
 | 浏览器 | Google Chrome 155，`--remote-debugging-port=9222`，专用 profile |
-| 登录态 | CAS 单点登录（account.tingyun.com），测试账号 `TEST_ACCOUNT` |
+| 登录态 | CAS 单点登录（account.tingyun.com），测试账号 `ceshi_my3` |
 | 遍历范围 | 平台左侧菜单 **30 个页面**逐一访问，每页停留 4s 等待数据加载 |
 | 捕获内容 | 全部 XHR/fetch 请求的方法、URL、查询参数名、响应状态码、资源类型 |
 | 归一化 | 去掉 `t=` 时间戳；`frUrl`/`path` 等动态值模板化为 `<value>`；分页路径参数模板化 |
@@ -35,7 +35,7 @@
 
 ### 2.1 方式A：标准 CAS 登录（零验证码，推荐）
 
-**适用**：账号未开启多因子认证（预检接口返回 `data=0`，如测试账号 `TEST_ACCOUNT`）。
+**适用**：账号未开启多因子认证（预检接口返回 `data=0`，如测试账号 `ceshi_my3`）。
 
 | 步骤 | 请求 | 要点 |
 |---|---|---|
@@ -48,7 +48,7 @@
   （不带会话请求任意 `/appops/` 接口时，302 的 Location 中即此地址）
 - **登录成功标志**：Cookie 中获得 `CASTGC`（域名 `.tingyun.com`，全局 SSO 票据 TGT）——
   凭它访问任何听云应用都不再登录，**后续任何调用都不再需要验证码**
-- 2026-10-17 实测：`TEST_ACCOUNT` 预检 `data=0` → 零验证码登录成功 → `/appops/user/info` 返回 `code=TEST_ACCOUNT`
+- 2026-10-17 实测：`ceshi_my3` 预检 `data=0` → 零验证码登录成功 → `/appops/user/info` 返回 `code=ceshi_my3`
 
 ### 2.2 方式B：管理员代理登录（短信 2FA）
 
@@ -355,3 +355,67 @@ rea capture-browser-scenario scenario.json --format json > result.json
 
 ---
 *本清单由 REA 被动观察生成，仅覆盖遍历期间前端实际发起的请求；页面内进一步交互（如切换任务、改时间范围、翻页）会触发同族接口的更多参数组合。*
+## 附录：单样本（Detailed Sample）接口 —— 2026-12-07 从 app.js 逆向补充
+
+单样本详情页路由：`/single-sample2/{taskUID}/{beginTime}/{endTime}/{taskType}`（beginTime/endTime 为毫秒，通常取样本 st ± 18e5 即 ±30 分钟）。
+
+**数据接口**（GET，返回 data 含 steps / networkWaterfall / networkSummary / deviceInfo / videoUrl / testCase 等完整单样本内容）：
+```
+GET /appops/report-data/scatterSample/scatterSample/chart-json-original/single-{taskType}?taskUID=<UID>&beginTime=<ms>&endTime=<ms>&t=<ts>
+```
+
+**taskUID 的来源（关键难点）**：趋势 chart/table 数据里**不含** taskUID。已知可拿到 taskUID 的路径：
+- 警报日志表 `/appops/alarmV2/log-table/{id}` 的 tableRow 含 taskUID（前提：该任务配置了警报）；
+- 平台前端「业务流程分析」点趋势图的失败点跳 scatter 页，散点数据点的 `value[2]` 即 taskUID（该 scatter 数据接口尚未捕获，需在浏览器里点开样本时抓包）；
+- 单样本 URL 本身（用户从平台复制的链接）里第 1 段就是 taskUID。
+
+**配套接口**（均在 app.js 中发现，参数未完全验证）：
+`/appops/aib-report-data/scatter-sample-{error-collect|network-all|network-waterfall|step-collect|step-logs|task-collect|white-detail|performance-series}`、
+`/appops/aib-report-data/scatter-sample-npm-{detail|detailsPageable|mount}`、
+`POST /appops/recorder/simpleSampleScatter`（快速验证数据，fileType）。
+
+**结论**：仅凭 skill 当前采集的趋势数据无法反推 taskUID；要读取具体失败样本，需用户提供单样本链接，或后续补做浏览器抓包捕获 scatter 接口。
+
+### 单样本两步技能设计（2026-12-07，第 1 步入口待补）
+
+用户需求：把「分析单样本」做成采集技能两步：①获取失败样本的 taskUID；②按 UID 读单样本内容。
+
+**第 2 步（已确认可用）**：拿到 taskUID 后——
+```
+GET /appops/report-data/scatterSample/scatterSample/chart-json-original/single-1?taskUID=<UID>&beginTime=<st±1800000>&endTime=<et±1800000>&t=<ts>
+```
+返回 data 含 steps / networkWaterfall / networkSummary / deviceInfo / videoUrl / testCase，可直接做超时归因。同系列明细接口：
+- `POST /appops/aib-report-data/scatter-sample-error-collect` {taskUID,st,et}
+- `POST /appops/aib-report-data/scatter-sample-step-collect` {taskUID,st,et}
+- `POST /appops/aib-report-data/scatter-sample-step-logs` {taskUID,st,et}
+- `POST /appops/aib-report-data/scatter-sample-network-waterfall` {taskUID,st,et}
+- `POST /appops/aib-report-data/scatter-sample-network-all` {taskUID,st,et}
+- `POST /appops/aib-report-data/scatter-sample-performance-series` {taskUID,st,et}
+（注意：post_json 的 BASE 已是 /appops，传相对路径 `aib-report-data/xxx`；鉴权Bad用 taskUID 而非 taskID，传 taskID 返回 500。）
+
+**第 1 步（卡点，待补）**：趋势 chart/table 的失败点只有 taskID + st/et，不含 taskUID；`alarmV2/log-table/{id}` 有 taskUID 但需任务配了警报。scatter 页面 URL：
+`https://wukong1.tingyun.com/aib-web#/layout-container/monitor-report/monitor-scatter`
+用户确认该页面能列出所有单样本并拿到 uid。需在浏览器里打开该页并抓包，找到「按 taskID + 时间范围列出样本（含 taskUID）」的接口——散点图数据点 `value[2]` 即 taskUID（见 app.js `handleClickPoint`：`/single-sample2/{value[2]}/...`）。浏览器抓包后补此接口即可闭环。
+
+**已知失败尝试（勿重复）**：scatter-sample-task-collect / error-collect 传 taskID 或伪造 taskUID 均 500；scatterSample chart 传 taskID 返回 status=200 但 data=null。
+
+### 单样本第 1 步：散点图接口（2026-12-07 用户提供并实测打通）
+
+```
+POST /appops/report-data/scatter/task/chart-json-original/single-1     状态图：data 按颜色分组，点=[st, ut, taskUID, tooltip]
+POST /appops/report-data/scatter/task/table-json-table/single-1        全样本表：data.tableRow（含 taskUID/errName/statusReason）
+```
+form: `jsonCondition=<JSON>`。cond 关键字段：`currentChart=scatter, currentMenu=2-1, currentIndicator=ut, tasks=[{taskID, allStepIndexList, keyStepIndexList, stepIndexList:[]}], beginTime/endTime(ms), tableField{currentPageIndex,sizePerPage}`。完整模板见 `scripts/aib_sample.py` 的 `SCATTER_COND`。
+
+颜色语义：`#5AD8A6` 正常 / `#945FB9,#9270CA` 紫=有过程错误但成功 / `#F6BD16` 黄=超时 / `#E8684A,#C0392B` 红=崩溃或失败。
+
+### 单样本第 2 步：详情接口（实测打通）
+
+```
+POST /appops/aib-report-data/scatter-sample-{task|error|step|network-all|network-waterfall|performance-series}-collect
+body: {taskUID: <uid>, st: <样本st-1800000>, et: <样本st+1800000>}
+```
+返回：task=概览(appVersion/device/performanceInfo)、error=错误分析(timeout/stepLongTime/requestError/slowRequest 各含 errorAnalysis.description 与请求明细)、step=步骤、network-all=网络汇总、waterfall=瀑布图、performance-series=性能序列。
+单样本 URL：`https://wukong1.tingyun.com/aib-web#/single-sample2/{uid}/{st-1800000}/{st+1800000}/1`。
+
+**这两步已在 adidas 8439 超时样本上跑通**（5 个超时 uid 全部拿到，超时样本归因：步骤3「清空购物袋」等待超时，网络延时13ms/丢包0%，无慢请求 → 非网络传输问题）。此前"taskUID 无法从趋势反推"的结论作废——用散点图接口即可。

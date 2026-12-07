@@ -174,6 +174,23 @@ def cmd_fetch(args):
                 log(f"失败分析跳过：{e}")
                 analysis_path = None
 
+    # ── 报告增强采集（节点设备维度 / 请求级错误明细 / 性能异常）──
+    enrich_script = os.path.join(HERE, "aib_enrich.py")
+    if uids_merged and os.path.isfile(enrich_script):
+        for t in summary.get("tasks", []):
+            tid = t.get("id")
+            if not tid or int(_num(t.get("pointTotal"))) == 0:
+                continue
+            cmd_e = [sys.executable, enrich_script, "--run", run_dir, "--task-id", str(tid),
+                     "--state", args.state or os.path.join(run_dir, "state.json"),
+                     "--out", os.path.join(run_dir, "enrich.json")]
+            try:
+                log(f"enrich task {tid}")
+                subprocess.run(cmd_e, check=True, stdout=subprocess.DEVNULL)
+                break   # 单任务报告取首个有数据的任务
+            except Exception as e:
+                log(f"enrich 跳过：{e}")
+
     # ── 双产物导出：用户可读 Excel + agent 数据（含失败分析）──
     excel_path = os.path.join(run_dir, "采集数据_用户可读.xlsx")
     agent_data_path = os.path.join(run_dir, "agent_data.json")

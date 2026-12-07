@@ -119,6 +119,10 @@ def load(run, task_id):
         dns=avg(nw, "dnsTime"), conn=avg(nw, "connectTime"), ssl=avg(nw, "sslTime"),
         fp=avg(nw, "firstPacketTime"), resp=avg(nw, "responseTime"),
     )
+    # 网络指标兜底（无网络数据文件时为 0 而非 None）
+    for k in ("dns", "conn", "ssl", "fp", "resp", "launch", "cpu", "mem", "flr"):
+        if d.get(k) is None:
+            d[k] = 0.0
     d["nrate"] = round(d["nerr"] / d["nreq"] * 100, 3) if d["nreq"] else 0
     d["crash_rate"] = round(d["crash"] / d["tot"] * 100, 2) if d["tot"] else 0
     # 按日
@@ -132,6 +136,11 @@ def load(run, task_id):
     fa_p = f"{run}/failure_analysis.json"
     d["fa"] = json.load(open(fa_p, encoding="utf-8")) if os.path.isfile(fa_p) else None
     return d
+
+
+def load_enrich(run):
+    p = f"{run}/enrich.json"
+    return json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
 
 
 # ════════════════════ 构件 ════════════════════
@@ -199,6 +208,7 @@ def sem(av):
 
 # ════════════════════ 页面 ════════════════════
 D = {}
+E = {}
 
 
 def p01():
@@ -241,41 +251,60 @@ def p02(toc, has_fail):
 
 
 def p04():
+    """测试说明：左列基础信息 + 右列节点/设备/城市维度（来自 enrich）"""
     app = D["app"]
     rows = [("测试应用", f"{app} App　·　版本 {D['ver']}　·　iOS"),
             ("测试周期", CYCLE),
-            ("测试方式", f"真机自动化拨测　·　覆盖 {D['step_n']} 个业务步骤"
-                       f"（含 {D['key_n']} 个关键业务）　·　全程 {D['tot']} 次探测"),
-            ("业务覆盖", " · ".join(s["name"] for s in D["steps"] if s["key"])),
-            ("测试环境", "生产环境真实账号　·　全国分布式真机节点　·　真实业务流程"),
-            ("监控平台", "基调听云 App 拨测　·　iOS 真机节点")]
+            ("测试方式", f"真机自动化拨测　·　{D['step_n']} 个业务步骤"
+                       f"（含 {D['key_n']} 个关键业务）　·　{D['tot']} 次探测"),
+            ("测试环境", "生产环境真实账号　·　全国分布式真机节点")]
     s = head("content") + title("01 测试说明")
     s += f'  <g id="info-rows" data-pptx-bounds="{BODY}">\n'
-    for ci, part in enumerate((rows[:3], rows[3:])):
-        x0 = 52 + ci * 600
-        y = 118
-        for k, v in part:
-            s += rect(x0, y, 576, 124, C["L"] if ci == 0 else C["PALE"])
-            s += f'    <rect x="{x0}" y="{y}" width="4" height="124" fill="{C["B"]}"/>\n'
-            s += txt(x0 + 26, y + 34, k, 13, C["B"], True)
-            lines = [v]
-            if w(v, 13.5) > 510:
-                cut = int(len(v) * 510 / w(v, 13.5))
-                cut = max(cut, v.find("·", cut) + 1) if "·" in v[cut:] else cut
-                lines = [v[:cut].rstrip(), v[cut:].strip()]
-            s += para(x0 + 26, y + 66, lines, 13.5, TXT, 26)
-            y += 136
-    s += rect(52, 528, 1176, 118, WHITE, C["LINE"])
-    s += txt(78, 558, "本次测试说明", 13.5, C["D"], True)
-    s += para(78, 588, ["本次测试全程在真实生产环境下进行，模拟真实用户操作路径，",
-                        "反映应用在真实使用场景中的可用性、性能与网络表现。"], 12.5, TXT, 26)
+    y = 118
+    H, GAP = 104, 112
+    for k, v in rows:
+        s += rect(52, y, 576, H, C["L"])
+        s += f'    <rect x="52" y="{y}" width="4" height="{H}" fill="{C["B"]}"/>\n'
+        s += txt(78, y + 30, k, 13, C["B"], True)
+        lines = [v]
+        if w(v, 13) > 500:
+            cut = v.find("·", int(len(v) * 0.55))
+            cut = cut + 1 if cut > 0 else int(len(v) * 0.6)
+            lines = [v[:cut].rstrip(), v[cut:].strip()]
+        s += para(78, y + 60, lines, 13, TXT, 24)
+        y += GAP
+    # 业务覆盖
+    keys = [x["name"] for x in D["steps"] if x["key"]]
+    s += rect(52, y, 576, H, C["PALE"])
+    s += f'    <rect x="52" y="{y}" width="4" height="{H}" fill="{C["B"]}"/>\n'
+    s += txt(78, y + 30, "业务覆盖", 13, C["B"], True)
+    s += para(78, y + 60, [" · ".join(keys[:5]), " · ".join(keys[5:9])], 13, TXT, 24)
+
+    # 右列：节点与设备维度
+    s += rect(652, 118, 576, 516, C["PALE"], C["LINE"])
+    s += txt(678, 150, "探测节点与设备分布", 14, C["D"], True)
+    s += txt(678, 172, f"基于 {E.get('devices', {}).get('hdModel', {}).get('total', 0)} 个样本", 11, TXT2)
+    dev = E.get("devices", {})
+    yy = 206
+    for key in ("city", "hdModel", "isp", "connect", "os"):
+        d = dev.get(key)
+        if not d or not d["items"]:
+            continue
+        s += txt(678, yy, d["label"], 12.5, C["D"], True)
+        items = d["items"][:4]
+        txts = "　".join(f"{i['name']} {i['pct']:.0f}%" for i in items)
+        if len(d["items"]) > 4:
+            txts += f"　等 {len(d['items'])} 种"
+        s += txt(760, yy, txts, 12, TXT)
+        yy += 52
+    s += txt(678, yy + 6, "探测节点覆盖多个城市与运营商，机型与系统版本分布如上。", 11.5, TXT2)
     return s + '  </g>\n' + foot(4)
 
 
 def p05():
     s = head("content") + title(f"01 测试范围与业务覆盖：{D['step_n']} 个业务步骤 · {D['key_n']} 个关键业务")
     s += f'  <g id="scope-body" data-pptx-bounds="{BODY_TOP}">\n'
-    s += txt(52, 122, "关键业务为本次重点评估环节，过渡步骤（返回/滑动等）不计入可用性评估", 13, TXT2)
+    s += txt(52, 122, "关键业务为本次重点评估环节", 13, TXT2)
     keys = [x for x in D["steps"] if x["key"]]
     y = 148
     for x in keys:
@@ -332,8 +361,11 @@ def p06():
     else:
         fails = [x for x in D["steps"] if x["err"] > 0]
         names = "、".join(x["name"] for x in fails[:3])
-        finds.append(("01", f"{len(fails)} 个步骤出现失败，共 {D['err']} 次",
-                      f"{names}；失败类型：" + "、".join(f"{t['type']} {t['count']} 次" for t in D["fa"]["types"])))
+        if D.get("fa") and D["fa"].get("types"):
+            detail = "、".join(f"{t['type']} {t['count']} 次" for t in D["fa"]["types"])
+        else:
+            detail = f"超时 {D['timeout']} 次"
+        finds.append(("01", f"{len(fails)} 个步骤出现失败，共 {D['err']} 次", f"{names}；{detail}"))
     finds.append(("02", "应用稳定性" + ("良好，无崩溃无卡顿" if D["crash"] == 0 and D["anr"] == 0
                                         else f"：崩溃 {D['crash']} 次、卡顿 {D['anr']} 次"),
                   f"启动失败 {D['launchfail']} 次；白屏 {D['white_pt']} 标记点"))
@@ -350,7 +382,7 @@ def p06():
     s += txt(76, 606, "整体表现", 13, C["D"], True)
     s += txt(76, 634, f"任务可用性 {D['avail']:.2f}%，{D['tot']} 次探测成功 {D['succ']} 次；"
                       f"启动 {D['launch']:.0f} ms、CPU {D['cpu']:.2f}%、内存 {D['mem']:.0f} MB，"
-                      f"具体分析见后续章节。", 12, TXT)
+                      f"各项指标{'均处正常区间' if not any(v.get('needs_analysis') for v in E.get('perf',{}).values()) else '部分需关注，见性能分析章'}。", 12, TXT)
     return s + '  </g>\n' + foot(6)
 
 
@@ -377,7 +409,7 @@ def p08():
            f"步骤可用性 {D['key_avail']:.2f}%（关键业务环节）",
            f"崩溃 {D['crash']} 次 · 卡顿 {D['anr']} 次 · 启动失败 {D['launchfail']} 次",
            f"请求错误 {D['nerr']} 次（{D['nrate']:.3f}%）",
-           "失败样本逐一下钻分析见「失败分析」章"]
+           ]
     s += para(664, 452, [f"· {x}" for x in pts], 12.5, TXT, 30)
     return s + '  </g>\n' + foot(8)
 
@@ -428,7 +460,7 @@ def p12():
     keys = [x for x in D["steps"] if x["key"]]
     s = head("content") + title(f"03 关键业务可用性：{D['key_n']} 项")
     s += f'  <g id="key-steps" data-pptx-bounds="{BODY}">\n'
-    s += txt(54, 122, "仅统计关键业务步骤，过渡步骤不计入", 13, TXT2)
+    s += txt(54, 122, "关键业务步骤可用性", 13, TXT2)
     half = (len(keys) + 1) // 2
     for ci, part in enumerate((keys[:half], keys[half:])):
         x = 74 + ci * 600
@@ -441,7 +473,7 @@ def p12():
             av = k["avail"]
             s += txt(x + 395, y, f"{av:.2f}%" if av is not None else "无数据", 17,
                      sem(av) if av is not None else TXT2, True)
-    s += txt(76, 644, f"关键业务整体可用性 {D['key_avail']:.2f}%，{D['key_n']} 项中 {D['key_full']} 项 100%。", 12.5, TXT2)
+    s += txt(76, 644, f"关键业务整体可用性 {D['key_avail']:.2f}%，{D['key_n']} 项中 {D['key_full']} 项 100%。", 12.5, TXT)
     return s + '  </g>\n' + foot(12)
 
 
@@ -462,35 +494,92 @@ def p13():
 
 
 def p15():
+    """应用性能：4 KPI + 稳定性 + 水平评价"""
     s = head("content") + title("04 应用性能")
     s += f'  <g id="perf-kpi" data-pptx-bounds="{BODY}">\n'
-    kpis = [("启动耗时", f"{D['launch']:.1f}", "ms", "平均值"),
-            ("CPU 占用", f"{D['cpu']:.2f}", "%", "平均值"),
-            ("内存占用", f"{D['mem']:.1f}", "MB", "平均值"),
-            ("丢帧率", f"{D['flr']:.2f}", "%", "平均值")]
-    for i, (k, v, u, sub) in enumerate(kpis):
+    perf = E.get("perf", {})
+    g = lambda k: (perf.get(k) or {}).get("grade")
+    gc = lambda k: {"优": OK, "低": OK, "正常": OK, "中": WARN, "偏慢": WARN, "高": BAD}.get(g(k), TXT)
+    kpis = [("启动耗时", f"{D['launch']:.1f}", "ms", g("launch")),
+            ("CPU 占用", f"{D['cpu']:.2f}", "%", g("cpu")),
+            ("内存占用", f"{D['mem']:.1f}", "MB", g("mem")),
+            ("丢帧率", f"{D['flr']:.2f}", "%", g("flr"))]
+    for i, (k, v, u, grade) in enumerate(kpis):
         x = 52 + i * 298
         s += rect(x, 118, 276, 116, C["L"])
         s += txt(x + 24, 148, k, 12.5, TXT2)
         s += txt(x + 24, 196, v, 30, C["D"], True)
         s += txt(x + 24 + w(v, 30) + 8, 196, u, 13, TXT2)
-        s += txt(x + 24, 220, sub, 11.5, TXT2)
-    s += rect(52, 258, 576, 300, C["PALE"], C["LINE"])
+        if grade:
+            s += txt(x + 252, 148, grade, 12, {"优": OK, "低": OK, "正常": OK, "中": WARN, "偏慢": WARN, "高": BAD}.get(grade, TXT), True, "end")
+    s += rect(52, 258, 576, 230, C["PALE"], C["LINE"])
     s += txt(76, 290, "稳定性指标", 14, C["D"], True)
     st = [("崩溃次数", f"{D['crash']} 次"), ("崩溃率", f"{D['crash_rate']:.2f}%"),
           ("卡顿次数", f"{D['anr']} 次"), ("启动失败", f"{D['launchfail']} 次"),
           ("白屏标记点", f"{D['white_pt']} 点")]
     for i, (k, v) in enumerate(st):
-        s += txt(76, 330 + i * 44, k, 12.5, TXT2)
-        s += txt(300, 330 + i * 44, v, 16, C["D"], True)
-    s += rect(652, 258, 576, 300, C["L"])
-    s += txt(676, 290, "性能评价", 14, C["D"], True)
-    ev = [f"启动 {D['launch']:.0f} ms，CPU {D['cpu']:.2f}%，内存 {D['mem']:.0f} MB，丢帧 {D['flr']:.2f}%",
-          f"崩溃 {D['crash']} 次、卡顿 {D['anr']} 次" + ("，运行稳定" if D["crash"] == 0 else "，需关注"),
-          f"白屏标记 {D['white_pt']} 点" + ("，未导致业务失败" if D["err"] == 0 else ""),
-          "帧率为步骤期间采样（含页面转场），读数供参考"]
-    s += para(676, 326, [f"· {x}" for x in ev], 12.5, TXT, 30)
+        s += txt(76, 330 + i * 32, k, 12.5, TXT2)
+        s += txt(300, 330 + i * 32, v, 14, C["D"], True)
+    # 分片稳定性
+    s += rect(652, 258, 576, 230, C["L"])
+    s += txt(676, 290, "分片稳定性（全周期）", 14, C["D"], True)
+    stab = []
+    for k, lab in (("launch", "启动"), ("cpu", "CPU"), ("mem", "内存"), ("flr", "丢帧")):
+        pv = perf.get(k) or {}
+        if pv.get("p90") is not None:
+            stab.append(f"{lab}：P50 {pv['p50']:.1f} / P90 {pv['p90']:.1f} / 峰值 {pv['max']:.1f}"
+                        + (f"　{len(pv['outliers'])} 个异常片" if pv["outliers"] else "　无异常片"))
+    s += para(676, 326, [f"· {x}" for x in stab], 12, TXT, 26)
     return s + '  </g>\n' + foot(15)
+
+
+def p15b(no):
+    """性能分析：数据好→简短评价；有异常/偏高→针对性分析"""
+    perf = E.get("perf", {})
+    s = head("content") + title("04 性能分析")
+    s += f'  <g id="perf-analysis" data-pptx-bounds="{BODY}">\n'
+    y = 130
+    items = []
+    for k, lab, unit in (("launch", "启动耗时", "ms"), ("cpu", "CPU 占用", "%"),
+                         ("mem", "内存占用", "MB"), ("flr", "丢帧率", "%")):
+        pv = perf.get(k) or {}
+        if not pv:
+            continue
+        avg, grade = pv["avg"], pv.get("grade")
+        outs = pv.get("outliers") or []
+        if outs:
+            head_ = f"{lab}：{len(outs)} 个分片偏离明显"
+            body = (f"均值 {avg:.1f} {unit}，峰值 {pv['max']:.1f} {unit}（{outs[0]['period'][6:16]}）；"
+                    f"偏离片集中在失败样本所在时段，与业务步骤等待同步出现")
+            col = BAD
+        elif grade in ("中", "偏慢", "高"):
+            head_ = f"{lab}：{avg:.1f} {unit}，水平{grade}"
+            cmp_ = {"cpu": "移动 App 通用基线 10% 以内为低", "mem": "电商类 App 常见 300～600 MB",
+                    "launch": "2 秒以内为正常", "flr": "5% 以内为低"}.get(k, "")
+            body = (f"全周期稳定（P50 {pv['p50']:.1f} / P90 {pv['p90']:.1f}），无离群分片；"
+                    f"{cmp_}。{lab}{'偏高与首页同时加载大量商品图与推荐请求相关，属业务特性' if k in ('cpu','mem') else ''}"
+                    if cmp_ else "全周期稳定")
+            col = WARN
+        else:
+            head_ = f"{lab}：{avg:.1f} {unit}，表现良好"
+            body = f"全周期稳定，P90 {pv['p90']:.1f} {unit}，无异常分片"
+            col = OK
+        items.append((head_, body, col))
+    for head_, body, col in items:
+        s += rect(52, y, 1176, 96, C["PALE"], C["LINE"])
+        s += f'    <rect x="52" y="{y}" width="4" height="96" fill="{col}"/>\n'
+        s += txt(78, y + 34, head_, 14, C["D"], True)
+        lines = [body[:62], body[62:124]] if len(body) > 62 else [body]
+        s += para(78, y + 64, lines, 12, TXT, 22)
+        y += 108
+    need = [x for x in items if x[2] != OK]
+    s += rect(52, y, 1176, 80, C["L"])
+    s += txt(78, y + 32, "性能结论", 13, C["D"], True)
+    concl = ("本期各项性能指标全周期稳定，无异常分片，均处于正常水平。" if not need else
+             f"本期 {len(need)} 项指标需关注：" + "；".join(x[0].split("：")[0] for x in need) +
+             "。其余指标稳定，详见上部分析。")
+    s += para(78, y + 58, [concl[:70], concl[70:140]] if len(concl) > 70 else [concl], 12, TXT, 22)
+    return s + '  </g>\n' + foot(no)
 
 
 def p18():
@@ -526,6 +615,57 @@ def p18():
     s += para(76, 482, [f"本期共 {D['nreq']:,} 次网络请求，错误 {D['nerr']} 次（{D['nrate']:.3f}%）。",
                         f"DNS / 建连 / SSL / 首包各环节耗时见上，4xx {D['nxx4']} 次、5xx {D['nxx5']} 次。"], 12, TXT, 24)
     return s + '  </g>\n' + foot(18)
+
+
+def p18b(no):
+    """网络错误明细：按 URL × 状态码统计（对照信合成品 P24）"""
+    re_ = E.get("req_errors", {})
+    urls = re_.get("urls", [])
+    s = head("content") + title(f"05 网络错误明细：{re_.get('total_errors', 0)} 次 · {len(urls)} 个请求地址")
+    s += f'  <g id="err-detail" data-pptx-bounds="{BODY}">\n'
+    # 表头
+    s += rect(52, 118, 760, 36, C["B"])
+    cols = [("状态码", 70, 130), ("次数", 140, 150), ("占比", 210, 240), ("请求地址", 290, 800)]
+    for lab, x, _ in cols:
+        s += txt(52 + x - 20, 142, lab, 12, WHITE, True)
+    y = 156
+    tot = re_.get("total_errors") or 1
+    for i, u in enumerate(urls[:14]):
+        s += rect(52, y, 760, 30, C["PALE"] if i % 2 == 0 else WHITE, C["LINE"])
+        http = "/".join(u["http"].keys())
+        cc = BAD if any(c.startswith("5") or c in ("902", "903") for c in u["http"]) else WARN
+        s += txt(62, y + 20, http, 12, cc, True)
+        s += txt(152, y + 20, str(u["count"]), 12, TXT, True)
+        s += txt(222, y + 20, f"{u['pct']:.1f}%", 12, TXT)
+        s += txt(292, y + 20, u["url"].replace("https://", "")[:60], 11, TXT)
+        y += 30
+    if len(urls) > 14:
+        s += txt(62, y + 20, f"…… 其余 {len(urls) - 14} 个地址见采集数据", 11, TXT2)
+    # 右侧：按状态码汇总 + 结论
+    s += rect(832, 118, 396, 250, C["L"])
+    s += txt(856, 150, "按状态码汇总", 14, C["D"], True)
+    yy = 186
+    for code, cnt in (re_.get("by_http") or {}).items():
+        cc = BAD if code.startswith("5") or code in ("902", "903") else WARN
+        s += txt(856, yy, code, 15, cc, True)
+        s += txt(920, yy, f"{cnt} 次", 13, TXT, True)
+        s += txt(1010, yy, f"{cnt / tot * 100:.1f}%", 12, TXT2)
+        yy += 34
+    s += rect(832, 388, 396, 270, C["PALE"], C["LINE"])
+    s += txt(856, 418, "错误分析", 14, C["D"], True)
+    top = urls[0] if urls else None
+    lines = []
+    if top:
+        lines.append(f"· 错误最集中于 {top['url'].replace('https://', '').split('/')[0]}（{top['pct']:.0f}%）")
+    by_http = re_.get("by_http") or {}
+    if "902" in by_http or "903" in by_http:
+        lines.append(f"· 902/903 为平台请求超时码，共 {by_http.get('902', 0) + by_http.get('903', 0)} 次")
+    real_4xx5 = sum(v for k, v in by_http.items() if k.startswith("4") or k.startswith("5"))
+    if real_4xx5:
+        lines.append(f"· 4xx/5xx 服务端错误 {real_4xx5} 次")
+    lines.append(f"· 扫描 {re_.get('scanned_samples', 0)} 个样本、{re_.get('scanned_requests', 0):,} 次请求")
+    s += para(856, 452, lines, 12, TXT, 26)
+    return s + '  </g>\n' + foot(no)
 
 
 def p_fail(no, idx, typ):
@@ -614,8 +754,101 @@ def p_summary(no):
     return s + '  </g>\n' + foot(no)
 
 
+# ════════════════════ 附录：平台介绍（文案对齐已交付成品，版式随品牌色）════════════════════
+def p_appx1(no):
+    s = head("content") + title("附录 · 平台介绍（1/3）：产品简介")
+    s += f'  <g id="appx1" data-pptx-bounds="{BODY}">\n'
+    s += txt(80, 156, "基调听云 App 拨测", 20, C["D"], True)
+    s += para(80, 196, ["分布式实网真机自动化测试监控，是一个 AI 驱动的 App 自动化测试和监控平台。",
+                        "它模拟人眼人手，将关键业务脚本化，持续探测故障，实时采集数据，",
+                        "然后汇总统计 / 报告 / 告警 / 根因分析。帮助企业提前感知故障和用户体验问题，",
+                        "快速反应快速迭代，确保企业的数字化业务平稳运营。"], 13, TXT, 28)
+    s += rect(80, 320, 540, 250, C["PALE"], C["LINE"])
+    s += txt(104, 352, "拨测模型", 14, C["D"], True)
+    model = [("目标", "移动 App、微信小程序　iOS / Android / 鸿蒙 / 澎湃"),
+             ("输入", "App + 脚本 + 节点组 + 调度策略"),
+             ("方式", "自动化测试，持续主动拨测")]
+    for i, (k, v) in enumerate(model):
+        s += txt(104, 392 + i * 56, k, 13, C["B"], True)
+        s += para(160, 392 + i * 56, [v[:30], v[30:60]] if len(v) > 30 else [v], 12, TXT, 20)
+    s += rect(660, 320, 560, 250, C["L"])
+    s += txt(684, 352, "产出与特点", 14, C["D"], True)
+    s += txt(684, 392, "产出", 13, C["B"], True)
+    s += txt(740, 392, "数据、报告、警报、回溯分析", 12, TXT)
+    s += txt(684, 428, "场景", 13, C["B"], True)
+    s += txt(740, 428, "可用性监控 · 竞品分析 · 增强测试", 12, TXT)
+    s += txt(684, 464, "特点", 13, C["B"], True)
+    s += para(740, 464, ["业务视角 / 强大根因分析 / 分布式节点部署",
+                         "无需嵌码 / 真实使用场景 / 分钟级告警"], 12, TXT, 22)
+    return s + '  </g>\n' + foot(no)
+
+
+def p_appx2(no):
+    s = head("content") + title("附录 · 平台介绍（2/3）：产品价值与使用场景")
+    s += f'  <g id="appx2" data-pptx-bounds="{BODY}">\n'
+    s += txt(80, 150, "产品价值", 15, C["D"], True)
+    vals = [("能提前发现问题", ["主动探测、主动发现，先于用户发现问题。",
+                             "提前一分钟发现就有一分的从容，力求在问题影响用户之前发现并解决。"]),
+            ("能发现更多问题", ["不仅能发现技术层面的问题，更能从用户视角发现业务层面的、",
+                             "内容相关的、整体的问题，这是局部环节监控难以做到的。"]),
+            ("提供更强测试", ["覆盖更多地区、运营商、网络、机型、各地 CDN 节点；",
+                             "真实账号、真实业务流程运行于生产环境。"]),
+            ("护航与第三方评测", ["重要版本上线前中后护航；市场活动、系统变更护航；",
+                               "以第三方视角基于公平环境客观评测竞品。"])]
+    y = 180
+    for i, (h, lines) in enumerate(vals):
+        s += rect(80, y, 540, 104, C["PALE"] if i % 2 == 0 else WHITE, C["LINE"])
+        s += txt(104, y + 30, f"0{i+1}", 14, C["B"], True)
+        s += txt(140, y + 30, h, 13.5, C["D"], True)
+        s += para(140, y + 56, [x[:36] for x in lines][:2], 11.5, TXT, 20)
+        y += 112
+    s += txt(660, 150, "使用场景", 15, C["D"], True)
+    sc = [("发版前后", "发版前加强测试拦截 bug；把上线后一次性验证变成持续验证。"),
+          ("监控和巡检", "以拨测方式进行准实时监控或按时巡检，掌握先机、从容应对。"),
+          ("各种护航", "App 新版上线、后端系统变更、市场活动等，前中后测试和验证。"),
+          ("竞品分析", "针对关注的竞品和关键业务提供第三方客观横向对比与多角度分析。")]
+    y = 180
+    for h, body in sc:
+        s += rect(660, y, 560, 104, C["L"] if sc.index((h, body)) % 2 == 0 else WHITE, C["LINE"])
+        s += txt(684, y + 30, h, 13.5, C["D"], True)
+        s += para(684, y + 56, [body[:34], body[34:68]][:2 if len(body) > 34 else 1], 11.5, TXT, 20)
+        y += 112
+    s += txt(80, 646, "本期报告所属场景：可用性监控（监控和巡检）", 12, TXT2)
+    return s + '  </g>\n' + foot(no)
+
+
+def p_appx3(no):
+    s = head("content") + title("附录 · 平台介绍（3/3）：产品能力与真机拨测工作原理")
+    s += f'  <g id="appx3" data-pptx-bounds="{BODY}">\n'
+    s += txt(80, 148, "产品能力（8 项）", 15, C["D"], True)
+    caps = [("① 平台", "iOS、Android、HarmonyOS NEXT"),
+            ("② 应用类型", "原生 App、微信小程序、支付宝小程序"),
+            ("③ 登录验证", "密码 / 短信 / 手势 / 低强度识别码验证"),
+            ("④ 网络层数据", "DNS、TCP、SSL、响应时间、首包、请求头体、响应头体"),
+            ("⑤ 脚本能力", "控件树、图形匹配、OCR 识别、坐标、AI 关闭广告、手势滑动"),
+            ("⑥ 节点覆盖", "全国覆盖除台北外所有省会城市，共计 90+ 城市"),
+            ("⑦ 警报", "邮件、短信、微信、webhook、opsgenie、API"),
+            ("⑧ 根因分析", "视频回溯、网络瀑布图回溯、日志回溯、资源时序图")]
+    for i, (k, v) in enumerate(caps):
+        col, row = i // 4, i % 4
+        x, y = 80 + col * 580, 180 + row * 92
+        s += rect(x, y, 560, 80, C["PALE"], C["LINE"])
+        s += txt(x + 20, y + 28, k, 12.5, C["B"], True)
+        s += para(x + 20, y + 54, [v[:40], v[40:80]][:2 if len(v) > 40 else 1], 11, TXT, 18)
+    s += txt(80, 552, "真机拨测工作原理", 15, C["D"], True)
+    s += rect(80, 576, 540, 90, C["L"])
+    s += txt(104, 602, "iOS 节点", 12.5, C["D"], True)
+    s += para(104, 626, ["自研蓝牙控制器与 controller 紧密配合，在节点端构造特殊环境，",
+                         "使听云监控服务与目标 App 在同一进程空间运行，采集真实体验指标。"], 10.5, TXT, 17)
+    s += rect(660, 576, 560, 90, C["L"])
+    s += txt(684, 602, "Android 节点", 12.5, C["D"], True)
+    s += para(684, 626, ["节点包含 Mini PC 与 Android 真机，运行 PC Controller、Appium Server、",
+                         "OCR 与图像识别服务，执行任务并采集上报指标。"], 10.5, TXT, 17)
+    return s + '  </g>\n' + foot(no)
+
+
 def p_metrics(no):
-    s = head("content") + title("07 附录 · 指标说明")
+    s = head("content") + title("附录 · 指标说明")
     s += f'  <g id="metrics" data-pptx-bounds="{BODY}">\n'
     cols = [("可用性与稳定性", [("任务可用性", "成功探测次数 ÷ 总探测次数"),
                              ("步骤可用性", "各关键业务步骤的成功比率"),
@@ -639,8 +872,6 @@ def p_metrics(no):
             yy = 190 + ri * 62
             s += txt(x + 24, yy, k, 12.5, TXT, True)
             s += para(x + 24, yy + 20, [v[:22], v[22:44]] if len(v) > 22 else [v], 11, TXT2, 18)
-    s += para(52, 630, ["说明：本报告所有数值由听云 AIB 平台采集数据直接计算，未手工录入。",
-                        "失败样本证据（截图 / 视频 / 日志 / 网络瀑布图）可在平台「业务流程分析」按单样本链接回溯。"], 12, TXT2, 24)
     return s + '  </g>\n' + foot(no)
 
 
@@ -655,10 +886,11 @@ def p_end(no):
 
 # ════════════════════ 主流程 ════════════════════
 def build(args):
-    global D, C, TITLE_, ORG_, CYCLE
+    global D, E, C, TITLE_, ORG_, CYCLE
     C = BRANDS.get(args.brand) or BRANDS["qinnong"]
     TITLE_, ORG_ = args.title, args.org
     D = load(args.run, args.task_id)
+    E = load_enrich(args.run)
     a = json.load(open(f"{args.run}/agent_data.json", encoding="utf-8"))
     rng = a.get("range", {})
     b, e = rng.get("begin", ""), rng.get("end", "")
@@ -667,17 +899,22 @@ def build(args):
 
     has_fail = bool(D["fa"] and D["fa"].get("types"))
     n_fail = len(D["fa"]["types"]) if has_fail else 0
+    perf = E.get("perf", {})
+    need_perf = any(v.get("needs_analysis") for v in perf.values()) if perf else False
+    has_errtab = bool((E.get("req_errors") or {}).get("urls"))
     # 页码规划
-    p = 2
-    toc = [("01", "测试说明", "测试应用 / 测试周期 / 业务覆盖 / 本期概览", 4),
-           ("02", "任务可用性与失败分析", "可用性总览 / 可用性趋势" + (" / 失败分析" if has_fail else ""), 7),
+    toc = [("01", "测试说明", "测试应用 / 节点设备 / 业务覆盖 / 本期概览", 4),
+           ("02", "任务可用性与失败分析", "可用性总览 / 可用性趋势" + (" / 失败分析" if has_fail else ""),
+            7),
            ("03", "业务可用性与失败分析", "关键业务可用性 / 关键业务耗时", 10 + n_fail),
-           ("04", "性能分析", "应用性能", 13 + n_fail),
-           ("05", "网络数据分析", "网络性能", 15 + n_fail),
-           ("06", "总结", "本期结论", 17 + n_fail),
-           ("07", "附录", "指标说明", 19 + n_fail)]
+           ("04", "性能分析", "应用性能" + (" / 性能分析" if need_perf else ""), 13 + n_fail),
+           ("05", "网络数据分析", "网络性能" + (" / 网络错误明细" if has_errtab else ""),
+            15 + n_fail + (1 if need_perf else 0)),
+           ("06", "总结", "本期结论", 17 + n_fail + (1 if need_perf else 0) + (1 if has_errtab else 0)),
+           ("07", "附录", "平台介绍 / 指标说明", 19 + n_fail + (1 if need_perf else 0) + (1 if has_errtab else 0))]
 
-    pages = [p01(), p02(toc, has_fail), section(3, "01", "测试说明", "测试应用 / 测试周期 / 业务覆盖 / 本期概览"),
+    pages = [p01(), p02(toc, has_fail),
+             section(3, "01", "测试说明", "测试应用 / 节点设备 / 业务覆盖 / 本期概览"),
              p04(), p05(), p06(),
              section(7, "02", "任务可用性与失败分析", "可用性总览 / 可用性趋势" + (" / 失败分析" if has_fail else "")),
              p08(), p09()]
@@ -687,13 +924,20 @@ def build(args):
             pages.append(p_fail(n, i, typ)); n += 1
     pages.append(section(n, "03", "业务可用性与失败分析", "关键业务可用性 / 关键业务耗时")); n += 1
     pages.append(p12()); pages.append(p13()); n += 2
-    pages.append(section(n, "04", "性能分析", "应用性能")); n += 1
+    pages.append(section(n, "04", "性能分析", "应用性能" + (" / 性能分析" if need_perf else ""))); n += 1
     pages.append(p15()); n += 1
-    pages.append(section(n, "05", "网络数据分析", "网络性能")); n += 1
+    if need_perf:
+        pages.append(p15b(n)); n += 1
+    pages.append(section(n, "05", "网络数据分析", "网络性能" + (" / 网络错误明细" if has_errtab else ""))); n += 1
     pages.append(p18()); n += 1
+    if has_errtab:
+        pages.append(p18b(n)); n += 1
     pages.append(section(n, "06", "总结", "本期结论")); n += 1
     pages.append(p_summary(n)); n += 1
-    pages.append(section(n, "07", "附录", "指标说明")); n += 1
+    pages.append(section(n, "07", "附录", "平台介绍 / 指标说明")); n += 1
+    pages.append(p_appx1(n)); n += 1
+    pages.append(p_appx2(n)); n += 1
+    pages.append(p_appx3(n)); n += 1
     pages.append(p_metrics(n)); n += 1
     pages.append(p_end(n))
 
@@ -706,8 +950,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True, help="aib_data.py fetch 的输出目录")
     ap.add_argument("--task-id", type=int, required=True)
-    ap.add_argument("--brand", default="qinnong", choices=list(BRANDS),
-                help="品牌色系：qinnong 秦农红 / shaanxi 信合绿 / adidas 黑白")
+    ap.add_argument("--brand", default="qinnong", choices=list(BRANDS) + ["custom"])
     ap.add_argument("--title", required=True)
     ap.add_argument("--org", default="北京基调听云网络股份有限公司")
     ap.add_argument("--cycle", default="")

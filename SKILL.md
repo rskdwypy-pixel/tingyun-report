@@ -147,7 +147,7 @@ PY="${PYTHON:-python3}"
 | 用户可读 Excel | `$RUN/采集数据_用户可读.xlsx` | 6 sheet：报告说明 / 任务总览 / 分时段明细 / 步骤明细 / **单样本清单** / 口径说明；可用性按绿(100%)/黄(≥95%)/红(<95%)着色，样本按状态着色，全量单样本含 uid 与下钻链接 |
 | Agent 数据 | `$RUN/agent_data.json` | 给后续出报告的 agent 使用：tasks/buckets/steps/samples 结构化数组，每个样本带 `task_uid`+`st`+`detail_cli`，可直接 `aib_sample.py detail --uid ... --st ...` 下钻 |
 
-同时落盘：`$RUN/data_report.md`（对话可读详报）、`$RUN/summary.json`（口径数据源）、`$RUN/uids_all.json`（样本 uid 清单）、`$RUN/data/*.json`（原始趋势/步骤/概览/警报/任务定义）。
+同时落盘：`$RUN/data_report.md`（对话可读详报）、`$RUN/summary.json`（口径数据源）、`$RUN/uids_all.json`（样本 uid 清单）、`$RUN/data/*.json`（原始趋势/步骤/概览/警报/任务定义）、`$RUN/enrich.json`（节点设备维度 + 请求级错误明细 + 性能分片异常，报告专用）。
 
 单独重新导出两份产物（不重新采集）：
 ```bash
@@ -292,6 +292,10 @@ PY="${PYTHON:-python3}"
 （陕西信合 v13 / 秦农 v2）：7 章 + 满版品牌色章节过渡页 + 失败分析页（一失败类型一页，含平台诊断 / 关联请求 / 单样本链接）。
 
 ```bash
+# ⓪ 采集增强（报告专用三类数据：节点设备维度 / 请求级错误明细 / 性能分片异常）
+"$PY" "$SKILL_DIR/scripts/aib_enrich.py" --run "$RUN" --task-id <tid> \
+  --state "$RUN/state.json" --out "$RUN/enrich.json"
+
 # ① 按客户 App 风格选品牌色系（见下表），生成 SVG 到 ppt-master 项目
 PROJ="$PROJECT/ppt-master/projects/<slug>_$(date +%Y%m%d)"
 export CODEBUDDY_SAFE_DELETE_BULK_APPROVAL_ENABLED=0   # 删除守卫旁路，导出必带
@@ -319,7 +323,16 @@ SKILL_DIR="$PROJECT/ppt-master/skills/ppt-master"
 
 语义色（绿 OK / 琥珀 WARN / 红 BAD）不随品牌变，由 `sem(可用性)` 自动判定。
 
-**页面构成**（gen_report 自动按数据规划页码与目录）：封面 → 目录 → 01 测试说明（过渡 / 说明 / 范围与业务覆盖 / 本期概览）→ 02 任务可用性与失败分析（过渡 / Hero / 趋势 / **失败分析×N**）→ 03 业务可用性（过渡 / 关键业务 / 耗时）→ 04 性能 → 05 网络 → 06 总结 → 07 附录（指标说明）→ 尾页。失败分析页数 = failure_analysis 的类型数，无失败则不出该页。
+**页面构成**（gen_report 自动按数据规划页码与目录，28 页基准）：封面 → 目录 → 01 测试说明（过渡 / **说明含节点设备与城市维度** / 范围与业务覆盖 / 本期概览）→ 02 任务可用性与失败分析（过渡 / Hero / 趋势 / **失败分析×N**）→ 03 业务可用性（过渡 / 关键业务 / 耗时）→ 04 性能分析（过渡 / 应用性能 / **性能分析页，仅有异常或偏高指标时出**）→ 05 网络数据分析（过渡 / 网络性能 / **网络错误明细表，仅有错误时出**）→ 06 总结 → 07 附录（**平台介绍 3 页 + 指标说明**，文案对齐信合成品、版式随品牌色）→ 尾页。失败分析页数 = failure_analysis 的类型数。
+
+**交付级硬规范（用户 2026-12-07 定稿，信合报告水准）**：
+- **无内部说明**：不出现"读数供参考""见后续章节""本次测试说明"条、过渡页不放口径说明；附录指标页底部不放"数值由平台计算"类自我说明
+- **附录固定 4 页**：平台介绍 1/3 产品简介、2/3 产品价值与使用场景、3/3 产品能力与真机拨测工作原理、指标说明——文案与已交付成品一致，只换品牌色
+- **测试说明必含节点维度**：城市 / 机型 / 运营商 / 网络 / 系统版本分布（来自 enrich.devices）
+- **性能章**：数据全优则只出 KPI 页 + 一句评价；有异常分片或指标偏高（CPU>10% / 内存>300MB / 启动>2s / 丢帧>5%）则出性能分析页，逐指标给结论（偏离片 / 水平评级 / 成因）
+- **网络章**：有请求错误则出网络错误明细页，按 URL × 状态码统计（次数 / 占比），右侧按状态码汇总 + 错误分析
+- **失败分析页**：一失败类型一页——类型 / 次数 / 发生时间 / 平台诊断 / 失败步骤耗时 / 关联请求错误码 / 分析结论 / 单样本链接
+- 结论句全部数据驱动（`needs_analysis` / `has_anomaly` / 失败类型数分支），禁止硬编码"全部成功"
 
 **结论句数据驱动**：概览页"关键发现"、总结页"主要结论"按实际数据生成（全成功 / 有失败 / 崩溃 等分支），不硬编码。
 
@@ -419,6 +432,6 @@ SKILL_DIR="$PROJECT/ppt-master/skills/ppt-master"
 2. `references/听云AIB平台数据接口全量清单.md` —— 59 接口字典 + CAS 登录机制
 3. `references/听云AIB报告_AI执行方案.md` —— 采集/口径/校验全部实测细节
 4. `references/听云AIB平台数据采集与报告编写经验文档.md` —— 指标字段字典
-5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_failure_analysis.py（失败分类分析）/ aib_export.py（双产物导出）/ normalize_data.py（格式适配）/ build_from_template.py（模板生成）/ gen_report.py（ppt-master SVG 生成器，主路线）/ selftest.py（离线自检）
+5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_failure_analysis.py（失败分类分析）/ aib_export.py（双产物导出）/ normalize_data.py（格式适配）/ build_from_template.py（模板生成）/ gen_report.py（ppt-master SVG 生成器，主路线）/ aib_enrich.py（报告增强采集）/ selftest.py（离线自检）
 
 > 平台账号、会话凭据不随 skill 分发；由用户本轮提供或目标环境的 MCP 配置提供。

@@ -225,6 +225,27 @@ def main():
         return f"从零生成 {n} 页"
     check("build_report(normalize)", t_build_report)
 
+    # 5e. gen_report 结构（离线，用 fixture 目录）
+    print("\n[5e] 报告生成器")
+    def t_gen():
+        import shutil
+        fr = os.path.join(tmp, "fixture_run")
+        os.makedirs(f"{fr}/data", exist_ok=True)
+        json.dump({"range": {"begin": "2026-12-01", "end": "2026-12-07"}, "generated_at": "t",
+                   "tasks": [{"id": 1, "name": "fixture", "os": "iOS", "points": {"total": 10, "succ": 9, "err": 1, "timeout": 1},
+                              "availability": {"weighted": 90.0, "avg": 90.0, "min": 80.0},
+                              "step_count": 3, "buckets": [{"period": "12-01 00:00 ～ 12-01 02:00", "availability": 90, "total": 10, "succ": 9, "err": 1, "ut": 1000, "launch": 300, "cpu": 1.5, "mem": 180, "flr": 1.2}]}],
+                   "steps": [{"task_id": 1, "no": 1, "name": "首页", "key": True, "points": 10, "availability": 100, "ut_avg": 500, "ut_max": 900, "err_rate": 0}],
+                   "samples": [], "alarms": [], "duration_stats": {}, "definitions": {}, "failure_analysis": None}, open(f"{fr}/agent_data.json", "w"), ensure_ascii=False)
+        json.dump({"steps": [{"stepIndex": 0, "name": "首页", "text": "keyStep:true", "keyStep": True}], "appName": "fx", "appBundleVer": "1.0"}, open(f"{fr}/data/task_detail.json", "w"), ensure_ascii=False)
+        outd = os.path.join(tmp, "gen_out")
+        subprocess.run([sys.executable, os.path.join(HERE, "gen_report.py"), "--run", fr, "--task-id", "1",
+                        "--brand", "adidas", "--title", "测试", "--out", outd], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        n = len([x for x in os.listdir(outd) if x.endswith(".svg")])
+        assert n >= 15, n
+        return f"{n} 页 SVG"
+    check("gen_report", t_gen)
+
     # 6. verify
     print("\n[6] 成品校验")
     def t_verify():

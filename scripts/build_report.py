@@ -6,7 +6,7 @@
 
 用法：
   python3 build_report.py --summary summary.json --brand "#E42028" \
-      --title "XX银行App测试报告" --company "YOUR_COMPANY" \
+      --title "秦农银行App测试报告" --company "北京基调听云网络股份有限公司" \
       --out report.pptx
 """
 import argparse
@@ -169,18 +169,22 @@ def build_cover(prs, theme, title, company):
     add_text(slide, 0.90, 6.49, 5, 0.3, company, 11, GRAY)
 
 
-def build_toc(prs, theme, period, page_no):
+def build_toc(prs, theme, period, page_no, has_failure=False):
     slide = blank_slide(prs, theme, title="目录")
     items = [
         ("01", "测试说明", "测试应用 / 测试周期 / 业务覆盖 / 本期概览", "P03"),
-        ("02", "任务可用性与失败分析", "可用性总览 / 可用性趋势 / 稳定性", "P06"),
-        ("03", "业务可用性与失败分析", "关键业务可用性 / 关键业务耗时", "P09"),
-        ("04", "性能分析", "应用性能 / 业务性能", "P11"),
-        ("05", "网络数据分析", "网络性能 / 各业务网络表现 / 网络错误", "P13"),
-        ("06", "故障分析", "业务故障 / 网络错误 / 崩溃卡顿白屏", "P16"),
-        ("07", "总结", "本期结论与建议", "P19"),
-        ("08", "附录", "平台介绍 / 指标说明", "P21"),
+        ("02", "任务可用性与失败分析", "可用性总览 / 可用性趋势", "P05"),
+        ("03", "业务可用性与失败分析", "关键业务可用性 / 关键业务耗时", "P08"),
+        ("04", "性能分析", "应用性能", "P11"),
+        ("05", "网络数据分析", "网络性能 / 网络错误", "P13"),
     ]
+    if has_failure:
+        items.append(("06", "失败单样本分析", "分类汇总 / 逐类根因分析", "P15"))
+        items.append(("07", "总结", "本期结论与建议", "P18"))
+        items.append(("08", "附录", "指标说明", "P20"))
+    else:
+        items.append(("06", "总结", "本期结论与建议", "P15"))
+        items.append(("07", "附录", "指标说明", "P17"))
     for i, (num, name, desc, pg) in enumerate(items):
         col, row = i % 2, i // 2
         x = 0.81 + col * 6.25
@@ -201,7 +205,7 @@ def build_test_intro(prs, theme, task, summary, period, page_no):
         ("测试应用", f"{name} · {osname}"),
         ("测试周期", period),
         ("测试方式", "真机自动化拨测 · 生产环境真实账号 · 真实业务流程"),
-        ("监控平台", "AIB App 拨测"),
+        ("监控平台", "基调听云 App 拨测"),
         ("业务覆盖", f"{len(summary.get('steps', []))} 个业务步骤"),
         ("本期探测", f"{points} 次完整探测"),
     ]
@@ -384,6 +388,65 @@ def build_summary_page(prs, theme, task, summary, period, page_no):
     page_footer(slide, theme, page_no, period)
 
 
+def build_failure_overview(prs, theme, fa, period, page_no):
+    """失败单样本分类汇总（报告核心价值点）"""
+    slide = blank_slide(prs, theme, title="失败单样本分析：分类汇总",
+                        subtitle="先以正常样本为基线，按失败类型分类，再逐类做根因分析")
+    types = fa.get("types", []) if fa else []
+    add_text(slide, 0.54, 1.42, 4, 0.3, "失败类型分布", 12, theme.title, bold=True)
+    add_text(slide, 0.79, 1.82, 2.5, 0.5, str(fa.get("total_failed", sum(t.get("count", 0) for t in types))),
+             30, DARK, bold=True)
+    add_text(slide, 3.4, 1.95, 3, 0.3, "个失败样本", 11, GRAY)
+    base = fa.get("baseline") if fa else None
+    if base:
+        add_text(slide, 7.06, 1.42, 5, 0.3, "正常基线", 12, theme.title, bold=True)
+        add_text(slide, 7.06, 1.82, 5, 0.9,
+                 f"{base.get('time','—')} · 全步骤走通\n"
+                 f"耗时 {int(base.get('duration_ms',0) or 0):,} ms · taskStatus={base.get('task_status','—')}\n"
+                 f"过程错误：{', '.join(f'{k}×{v}' for k,v in (base.get('error_groups') or {}).items()) or '无'}",
+                 10, DARK)
+    # 分类表
+    add_text(slide, 0.54, 3.0, 4, 0.3, "各类失败与根因", 12, theme.title, bold=True)
+    y = 3.5
+    for t in types[:5]:
+        add_text(slide, 0.79, y, 3.6, 0.28, t.get("type", ""), 11, DARK, bold=True)
+        add_text(slide, 4.5, y, 1.2, 0.28, f"×{t.get('count',0)}", 11, SEM_AMBER, bold=True)
+        add_text(slide, 5.8, y, 6.8, 0.5, t.get("root_cause", ""), 9.5, DARK)
+        y += 0.62
+    if not types:
+        add_text(slide, 0.79, y, 8, 0.3, "本期无失败样本，无需分类分析", 11, SEM_GREEN)
+    page_footer(slide, theme, page_no, period)
+
+
+def build_failure_detail(prs, theme, fa, period, page_no):
+    """逐类失败分析详情（报告核心价值点）"""
+    slide = blank_slide(prs, theme, title="失败逐类分析：根因与证据")
+    types = fa.get("types", []) if fa else []
+    y = 1.4
+    for t in types[:3]:
+        add_text(slide, 0.79, y, 11.5, 0.3, t.get("type", ""), 12, theme.title, bold=True)
+        y += 0.38
+        reps = t.get("representatives") or []
+        if reps:
+            r = reps[0]
+            lines = []
+            if r.get("failed_steps"):
+                lines.append("失败步骤：" + "、".join(
+                    f"{fs.get('index')}「{fs.get('name','')}」" for fs in r["failed_steps"][:3]))
+            if r.get("diagnosis"):
+                lines.append("平台诊断：" + r["diagnosis"])
+            lines.append("错误构成：" + ", ".join(f"{k}×{v}" for k, v in (r.get("error_groups") or {}).items()))
+            nets = r.get("network_errors") or []
+            if nets:
+                lines.append("关联请求：" + "；".join(
+                    f"{n['url'].split('/')[-1][:24]} HTTP {n.get('http_code')}" for n in nets[:3]))
+            for line in lines:
+                add_text(slide, 0.95, y, 11.2, 0.28, line, 9.5, DARK)
+                y += 0.32
+        y += 0.25
+    page_footer(slide, theme, page_no, period)
+
+
 def build_appendix(prs, theme, summary, period, page_no):
     slide = blank_slide(prs, theme, title="08 附录 · 指标说明")
     sections = [
@@ -417,9 +480,17 @@ def build(args):
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
 
-    # 页码规划（封面无页码，从目录起 P02）
+    # 失败分析数据（--failure 显式指定，或从 summary 的 failure_analysis 透传）
+    fa = None
+    if args.failure and os.path.isfile(args.failure):
+        fa = json.load(open(args.failure, encoding="utf-8"))
+    elif summary.get("failure_analysis"):
+        fa = summary.get("failure_analysis")
+    has_failure = bool(fa and fa.get("types"))
+
+    # 页码规划（封面无页码，从目录起 P02）；失败分析章为 06，总结/附录顺延
     build_cover(prs, theme, args.title, args.company)
-    build_toc(prs, theme, period, 2)
+    build_toc(prs, theme, period, 2, has_failure)
     build_test_intro(prs, theme, task, summary, period, 3)
     build_overview(prs, theme, task, summary, period, 4)
     section_slide(prs, theme, "02", "任务可用性与失败分析", "可用性总览 / 可用性趋势", period, 5)
@@ -432,10 +503,21 @@ def build(args):
     build_performance(prs, theme, task, summary, period, 12)
     section_slide(prs, theme, "05", "网络数据分析", "网络性能 / 网络错误", period, 13)
     build_network(prs, theme, task, summary, period, 14, net_errors)
-    section_slide(prs, theme, "07", "总结", "本期结论与建议", period, 15)
-    build_summary_page(prs, theme, task, summary, period, 16)
-    section_slide(prs, theme, "08", "附录", "指标说明", period, 17)
-    build_appendix(prs, theme, summary, period, 18)
+    pn = 15
+    if has_failure:
+        section_slide(prs, theme, "06", "失败单样本分析", "分类汇总 / 逐类根因分析", period, pn)
+        pn += 1
+        build_failure_overview(prs, theme, fa, period, pn)
+        pn += 1
+        build_failure_detail(prs, theme, fa, period, pn)
+        pn += 1
+    section_slide(prs, theme, "07" if has_failure else "06", "总结", "本期结论与建议", period, pn)
+    pn += 1
+    build_summary_page(prs, theme, task, summary, period, pn)
+    pn += 1
+    section_slide(prs, theme, "08" if has_failure else "07", "附录", "指标说明", period, pn)
+    pn += 1
+    build_appendix(prs, theme, summary, period, pn)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     prs.save(args.out)
@@ -446,10 +528,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--summary", required=True)
+    ap.add_argument("--failure", default="", help="失败单样本分析 JSON（failure_analysis.json）")
     ap.add_argument("--network-errors", default="")
     ap.add_argument("--brand", default="#E42028")
     ap.add_argument("--title", default="App测试报告")
-    ap.add_argument("--company", default="MONITORING_PROVIDER")
+    ap.add_argument("--company", default="基调听云")
     ap.add_argument("--task-name", default="")
     ap.add_argument("--period", default="")
     ap.add_argument("--out", required=True)

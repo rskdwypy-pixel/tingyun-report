@@ -197,6 +197,34 @@ def main():
         return "分类+归因报告渲染正常"
     check("aib_failure_analysis", t_failure)
 
+    # 5d. 两个报告技能（normalize + build_report / build_from_template）
+    print("\n[5d] 报告技能")
+    def t_build_report():
+        from pathlib import Path
+        sys.path.insert(0, HERE)
+        import normalize_data
+        ad = {"schema_version": "1.0", "range": {"begin": "2026-12-01", "end": "2026-12-07"},
+              "tasks": [{"id": 1, "name": "fixture", "os": "iOS",
+                         "points": {"total": 10, "succ": 9, "err": 1, "timeout": 1},
+                         "availability": {"weighted": 90.0, "avg": 90.0, "min": 80.0},
+                         "buckets": [{"period": "12-01", "availability": 90, "total": 10,
+                                      "succ": 9, "err": 1, "ut": 1000, "launch": 300,
+                                      "cpu": 1.5, "mem": 180, "flr": 1.2}]}],
+              "steps": [{"task_id": 1, "no": 1, "name": "首页", "key": True,
+                         "points": 10, "availability": 100, "ut_avg": 500, "ut_max": 900,
+                         "err_rate": 0}]}
+        norm = os.path.join(tmp, "norm.json")
+        json.dump(normalize_data.normalize(ad), open(norm, "w"), ensure_ascii=False)
+        outp = os.path.join(tmp, "built.pptx")
+        subprocess.run([sys.executable, os.path.join(HERE, "build_report.py"),
+                        "--summary", norm, "--out", outp],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        from pptx import Presentation
+        n = len(Presentation(outp).slides._sldIdLst)
+        assert n >= 10, n
+        return f"从零生成 {n} 页"
+    check("build_report(normalize)", t_build_report)
+
     # 6. verify
     print("\n[6] 成品校验")
     def t_verify():

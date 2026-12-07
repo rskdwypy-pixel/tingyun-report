@@ -246,6 +246,8 @@ def cmd_verify(args):
     if args.rules:
         with open(args.rules, encoding="utf-8") as f:
             rules = json.load(f)
+    if args.skip_page_number:
+        rules["page_numbers"] = False
     issues = verify(prs, rules)
     if issues:
         for x in issues:
@@ -267,6 +269,8 @@ def main():
     p2 = sub.add_parser("verify", help="改后三校")
     p2.add_argument("--deck", required=True)
     p2.add_argument("--rules", help="校验规则 JSON 路径")
+    p2.add_argument("--skip-page-number", action="store_true",
+                    help="模板类 deck 自身无页码框时跳过页码连续性检查")
     p2.set_defaults(func=cmd_verify)
 
     args = ap.parse_args()

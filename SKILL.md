@@ -32,6 +32,8 @@ metadata:
     - 单样本分析（uid 提取 + 超时归因）
     - 双产物导出（用户可读 Excel + agent 数据 JSON）
     - 失败样本分类汇总与逐类根因分析
+    - 从零生成 PPT（8 章含失败分析）
+    - 按用户模板生成 PPT
 ---
 
 # 听云 AIB 报告生产 Skill
@@ -57,6 +59,8 @@ metadata:
 | 13 | 交付前审计 | 客户用语扫描、页码连续、文本溢出、几何越界校验 | （自动执行，无需触发） | 全局 |
 | 14 | 单样本分析 | 散点图列失败样本 uid → 读单样本内容（错误分析/网络瀑布/步骤）做超时归因 | "分析一下这个超时样本的原因" | 一 |
 | 15 | 失败样本分类分析 | 先读正常样本基线 → 失败样本按类型分类汇总 → 每类逐类分析，写入 Excel 新 sheet 与 agent 数据 | "把失败样本分类分析一下，这是报告重点" | 一 |
+| 16 | 根据采集数据完成 PPT | agent_data.json → normalize → 从零生成 8 章报告（含失败分析章），可指定品牌色 | "用采集的数据出一份 PPT 报告" | 三 |
+| 17 | 根据报告模板完成 PPT | 复制用户模板 → 填封面/数据槽 → 无数值槽时按模板视觉追加数据页+失败分析页 | "用这个模板做报告" | 二 |
 
 **列出能力**：用户问"这个 skill 能做什么 / 包含哪些技能"时，直接把上表 13 项按模块分组复述，不要展开规则细节。
 
@@ -233,6 +237,18 @@ PY="${PYTHON:-python3}"
 
 触发：用户给成品 PPT（MB 级、含截图/手工批注），要求改页/加章/填数据。**严禁重新生成**，先复制原件再改。
 
+**主入口：`build_from_template.py`——用采集数据 + 用户模板一次出报告**：
+```bash
+"$PY" "$SKILL_DIR/scripts/build_from_template.py" \
+  --template "用户给的模板.pptx" \
+  --summary "$RUN/agent_data.json" \
+  --title "陕西信合App测试报告" --company "北京基调听云网络股份有限公司" \
+  --out "$WORK_DIR/XX报告.pptx"
+```
+机制：①复制模板（原件不动）→ ②填封面标题/日期/公司 + 模板中的数值文本槽（只匹配带小数点或 % 的数值，排除章节序号）→ ③若模板无数值槽（数据以图形/截图呈现），按模板标题强调色/字号追加可用性/性能/网络 3 页数据页 → ④若有失败分析，追加失败分类汇总 + 逐类分析 2 页 → ⑤新增页统一带 page-number 框。
+模板自带页码不规范时，`deck_edit_lib.py verify --deck <模板版> --skip-page-number` 跳过页码连续性检查。
+校验：`verify --skip-page-number` 通过即交付。
+
 ### 2A 局部改页（标准 5 步）
 1. 复制原件到工作目录（保留原件只读）
 2. 全篇扫描目标数字的所有文本框（`deck_edit_lib.py scan`）
@@ -270,13 +286,20 @@ PY="${PYTHON:-python3}"
 已验证：陕西信合绿 `#00602B`；秦农红 `#E42028`（取国旗红，官网 logo 像素采样）+ 深红标题 `#7A1116` + 浅红卡底 `#FDEEEF`。
 先出 2–4 页样张给用户确认，再全量套用。
 
-### 5.2 生成（`build_report.py`，python-pptx 原生）
+### 5.2 生成（`normalize_data.py` + `build_report.py`，python-pptx 原生）
+
+直接用技能一的采集产物 `agent_data.json`（无需再跑采集）：
 ```bash
+# 1) agent_data.json 归一成 build_report 期望的同构格式
+"$PY" "$SKILL_DIR/scripts/normalize_data.py" \
+  --input "$RUN/agent_data.json" --out "$RUN/summary_normalized.json"
+# 2) 从零生成（failure_analysis 已透传在归一化结果里，自动出失败分析章）
 "$PY" "$SKILL_DIR/scripts/build_report.py" \
-  --summary "$RUN/summary.json" --brand "#E42028" \
-  --structure standard --out "$WORK_DIR/XX银行测试报告_周期.pptx"
+  --summary "$RUN/summary_normalized.json" --brand "#00602B" \
+  --title "陕西信合App测试报告" --company "北京基调听云网络股份有限公司" \
+  --out "$WORK_DIR/XX银行测试报告_周期.pptx"
 ```
-不依赖 ppt-master，直接用 python-pptx 建原生文本框/表格/图表。先建 spec（页数/每页数据结论/版式），再逐页填充，最后校验。
+`build_report.py` 也接受 `--failure <failure_analysis.json>` 显式指定失败分析。失败章为 06，总结/附录顺延为 07/08，目录页码同步。不依赖 ppt-master，原生文本框/表格可编辑。校验：`deck_edit_lib.py verify --deck <产物>` 页码连续即通过。
 
 ### 5.3 标准结构 · 单应用监控报告（8 章 20±2 页）
 ```
@@ -372,6 +395,6 @@ PY="${PYTHON:-python3}"
 2. `references/听云AIB平台数据接口全量清单.md` —— 59 接口字典 + CAS 登录机制
 3. `references/听云AIB报告_AI执行方案.md` —— 采集/口径/校验全部实测细节
 4. `references/听云AIB平台数据采集与报告编写经验文档.md` —— 指标字段字典
-5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_failure_analysis.py（失败分类分析）/ aib_export.py（双产物导出）/ selftest.py（离线自检）
+5. `scripts/` —— aib_data.py（统一入口）/ aib_collect.py / aib_analyze.py / deck_edit_lib.py / build_report.py / aib_sample.py（单样本分析）/ aib_failure_analysis.py（失败分类分析）/ aib_export.py（双产物导出）/ normalize_data.py（格式适配）/ build_from_template.py（模板生成）/ selftest.py（离线自检）
 
 > 平台账号、会话凭据不随 skill 分发；由用户本轮提供或目标环境的 MCP 配置提供。

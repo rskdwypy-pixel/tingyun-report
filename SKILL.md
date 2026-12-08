@@ -66,20 +66,12 @@ metadata:
 
 ## 安装与环境（任意 agent 通用）
 
-### 安装位置
-把整个 `tingyun-aib-report/` 目录拷到目标 agent 的 skills 目录之一：
-- Claude Code：`~/.claude/skills/tingyun-aib-report/`
-- Codex：`~/.codex/skills/tingyun-aib-report/`
-- WorkBuddy / DSH：`~/.workbuddy/skills/tingyun-aib-report/`
+详见 `README.md`。摘要：
+1. 把整个 skill 目录放到 agent 的 skills 目录（`~/.claude/skills/` / `~/.codex/skills/` / `~/.workbuddy/skills/`）
+2. `python3 setup.py --install`（8 个依赖；PPT 导出引擎 ppt-master 已内嵌在 `vendor/`，无需另装）
+3. `python3 scripts/selftest.py` → 10/10
 
-frontmatter 的 `name` + `description` 是唯一的触发入口，agent 加载后按语义匹配自然语言调用，无需用户报 skill 名。
-
-### 依赖（目标环境需预装，skill 不打包）
-```bash
-python3 -c "import requests, openpyxl, pptx; print('ok')"   # 必需
-python3 -c "import pymupdf; print('ok')"                    # 可选，仅渲染校验用
-```
-缺依赖时提示用户 `pip install requests openpyxl python-pptx`，不要用 skill 内 pip。
+frontmatter 的 `name` + `description` 是触发入口，agent 按语义匹配自然语言调用。
 
 ### 零硬编码路径（第一条命令）
 ```bash
@@ -292,24 +284,18 @@ PY="${PYTHON:-python3}"
 （陕西信合 v13 / 秦农 v2）：7 章 + 满版品牌色章节过渡页 + 失败分析页（一失败类型一页，含平台诊断 / 关联请求 / 单样本链接）。
 
 ```bash
-# ⓪ 采集增强（报告专用三类数据：节点设备维度 / 请求级错误明细 / 性能分片异常）
-"$PY" "$SKILL_DIR/scripts/aib_enrich.py" --run "$RUN" --task-id <tid> \
-  --state "$RUN/state.json" --out "$RUN/enrich.json"
+# 一键流水线（推荐）：采集 → 增强 → 证据 → SVG → 质检 → PPTX，全部自动
+"$PY" "$SKILL_DIR/scripts/aib_report.py" \
+  --username "$USER" --password "$PASS" --task-id <tid> \
+  --begin <YYYY-MM-DD> --end <YYYY-MM-DD> --brand <qinnong|shaanxi|adidas> \
+  --title "<客户> App监测报告" --work "$WORK_DIR/<客户>报告"
 
-# ① 按客户 App 风格选品牌色系（见下表），生成 SVG 到 ppt-master 项目
-PROJ="$PROJECT/ppt-master/projects/<slug>_$(date +%Y%m%d)"
-export CODEBUDDY_SAFE_DELETE_BULK_APPROVAL_ENABLED=0   # 删除守卫旁路，导出必带
-"$PY" "$PROJECT/ppt-master/skills/ppt-master/scripts/project_manager.py" init <slug> --quick-generate
-"$PY" "$SKILL_DIR/scripts/gen_report.py" \
-  --run "$RUN" --task-id <tid> --brand <qinnong|shaanxi|adidas> \
-  --title "<客户> App监测报告" --org "北京基调听云网络股份有限公司" \
-  --out "$PROJ/svg_output"
-
-# ② 质检 + 导出（ppt-master Quick 流程）
-SKILL_DIR="$PROJECT/ppt-master/skills/ppt-master"
-"$PY" "$SKILL_DIR/scripts/compact_svg_styles.py" "$PROJ/svg_output" --inplace   # 规范化继承样式
-"$PY" "$SKILL_DIR/scripts/svg_quality_checker.py" "$PROJ" --quick-generate --canonical-authoring --stage final --json
-"$PY" "$SKILL_DIR/scripts/svg_to_pptx.py" "$PROJ" --quick-generate --no-notes -o "<输出>.pptx"
+# 分步时：ppt-master 引擎内嵌在 $SKILL_DIR/vendor/ppt-master/scripts/（无需另装），质检/导出命令：
+PPTM="$SKILL_DIR/vendor/ppt-master/scripts"
+export CODEBUDDY_SAFE_DELETE_BULK_APPROVAL_ENABLED=0
+"$PY" "$PPTM/compact_svg_styles.py" "$PROJ/svg_output" --inplace
+"$PY" "$PPTM/svg_quality_checker.py" "$PROJ" --quick-generate --canonical-authoring --stage final --json
+"$PY" "$PPTM/svg_to_pptx.py" "$PROJ" --quick-generate --no-notes -o "<输出>.pptx"
 ```
 
 **品牌色系按客户 App 风格定**（dashi-ppt 的"风格跟内容走"原则）：

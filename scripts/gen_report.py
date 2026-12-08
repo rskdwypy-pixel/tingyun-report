@@ -33,9 +33,6 @@ TXT, TXT2 = "#3B4046", "#767D85"
 OK, BAD, WARN = "#1E8449", "#C0392B", "#B9770E"
 NEU, WHITE = "#E7E9EC", "#FFFFFF"
 HERE_ = os.path.dirname(os.path.abspath(__file__))
-_SKILL_SCRIPTS = os.path.expanduser("~/.workbuddy/skills/tingyun-aib-report/scripts")
-if not os.path.isfile(os.path.join(HERE_, "aib_evidence.py")) and os.path.isdir(_SKILL_SCRIPTS):
-    HERE_ = _SKILL_SCRIPTS
 FAM = "Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif"
 BODY = "36 118 1208 572"
 BODY_TOP = "36 108 1208 582"

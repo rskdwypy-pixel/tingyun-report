@@ -1,0 +1,59 @@
+{
+  "form": "availability",
+  "title": "示例 App 可用性月报",
+  "org": "北京基调听云网络股份有限公司",
+  "main_task_id": 9342,
+  "task_ids": [9342, 9344],
+  "subtitle": "原生图表与表格 · 指标可溯源",
+  "theme": {
+    "canvas": [1280, 720],
+    "colors": {
+      "primary": "#123A6B",
+      "accent": "#E30016"
+    }
+  },
+  "journeys": [
+    {
+      "name": "登录旅程",
+      "name_en": "Login Journey",
+      "task_ids": [9342]
+    },
+    {
+      "name": "核心业务旅程",
+      "name_en": "Core Banking Journey",
+      "task_ids": [9344]
+    }
+  ],
+  "scoring": {
+    "formula": "各指标按指定 min/max 做 0-100 归一化，再按有效权重加权",
+    "metrics": [
+      {
+        "id": "task.availability",
+        "weight": 0.5,
+        "higher_better": true,
+        "min": 0,
+        "max": 100
+      },
+      {
+        "id": "performance.launch",
+        "weight": 0.2,
+        "higher_better": false,
+        "min": 0,
+        "max": 3000
+      },
+      {
+        "id": "performance.flr",
+        "weight": 0.3,
+        "higher_better": false,
+        "min": 0,
+        "max": 20
+      }
+    ]
+  },
+  "dimension": "isp",
+  "compare_run": "",
+  "compare_task_ids": [],
+  "issue_status": {
+    "ISS-示例": "已修复"
+  }
+}

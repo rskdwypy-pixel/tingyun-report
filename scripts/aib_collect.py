@@ -192,6 +192,10 @@ def main():
     ap.add_argument("--out", required=True, help="数据输出目录")
     ap.add_argument("--list-only", action="store_true",
                     help="只列出应用与任务（供用户确认），不采集")
+    ap.add_argument("--probe-data", action="store_true",
+                    help="--list-only 时逐任务探测数据可用性（pointTotal / 首末日期）")
+    ap.add_argument("--probe-days", type=int, default=180,
+                    help="--probe-data 的回溯天数（默认 180，覆盖平台保留期）")
     args = ap.parse_args()
 
     if not args.list_only and not (args.all or args.task_name or args.task_id or args.app_name):
@@ -243,13 +247,53 @@ def main():
                            "os": t.get("appOsType"), "steps": len(t.get("steps") or [])}
                           for t in ts],
             })
+        # 数据可用性探测：逐任务按回溯窗口查一次任务级趋势，量化 pointTotal 与首末日期
+        probe_range = None
+        if args.probe_data:
+            from datetime import datetime as _dt
+            end_d = _dt.now(CST).date()
+            begin_d = end_d - timedelta(days=args.probe_days)
+            pb, pe = ts_ms(begin_d.isoformat()), ts_ms(end_d.isoformat(), end_of_day=True)
+            probe_range = {"begin": begin_d.isoformat(), "end": end_d.isoformat()}
+            log(f"[probe] 数据探测窗口 {probe_range['begin']} ~ {probe_range['end']}（{args.probe_days} 天回溯）")
+            for ap_ in out:
+                for t in ap_["tasks"]:
+                    idx = list(range(int(t.get("steps") or 30)))
+                    cond = json.loads(json.dumps(COND_TEMPLATE))
+                    cond.update({"beginTime": pb, "endTime": pe, "timeMode": 0,
+                                 "currentMenu": "2-1",
+                                 "tasks": [{"allStepIndexList": idx, "keyStepIndexList": [],
+                                            "stepIndexList": [], "taskID": t["id"]}]})
+                    j, rows, _ = fetch_with_retry(s, cond, "task", tries=1)
+                    total = 0.0
+                    first = last = ""
+                    for r in rows:
+                        try:
+                            total += float(r.get("pointTotal") or 0)
+                        except (TypeError, ValueError):
+                            pass
+                        st = r.get("st")
+                        if st:
+                            d = _dt.fromtimestamp(int(st) / 1000, CST).strftime("%Y-%m-%d")
+                            last = max(last, d)
+                            first = d if not first else min(first, d)
+                    t.update({"has_data": bool(rows) and total > 0, "point_total": int(total),
+                              "slices": len(rows), "first_date": first, "last_date": last})
+                    log(f"    probe {t['id']}: points={int(total)} {first}~{last}")
+
         listing = {"apps": out, "total_tasks_on_platform": len(tlist)}
+        if probe_range:
+            listing["data_probe_range"] = probe_range
         lpath = os.path.join(args.out, "task_list.json")
         json.dump(listing, open(lpath, "w"), ensure_ascii=False, indent=1)
         for ap_ in out:
             log(f"\n应用 [{ap_['app_id']}] {ap_['app_name']} — {ap_['task_count']} 个任务")
             for t in ap_["tasks"]:
-                log(f"    task {t['id']}: {t['name']} (os={t['os']}, {t['steps']} 步)")
+                tag = ""
+                if "has_data" in t:
+                    tag = (f" 有数据 {t['point_total']} 点 {t['first_date']}~{t['last_date']}"
+                           if t["has_data"] else " 无数据")
+                log(f"    task {t['id']}: {t['name']} (os={t['os']}, {t['steps']} 步){tag}")
         log(f"\n[DONE] 任务清单 -> {lpath}")
         return
 
@@ -293,6 +337,10 @@ def main():
         steps = t.get("steps") or []
         all_idx = sorted({int(x["stepIndex"]) for x in steps})
         key_idx = sorted({int(x["stepIndex"]) for x in steps if x.get("keyStep")})
+        if not key_idx:
+            # 任务未标注 keyStep 时，平台对 step 维度的查询会返回 0 行；
+            # 实测将 keyStepIndexList 回退为全量步骤即可正常返回步骤级数据。
+            key_idx = all_idx
         log(f"[task {tid}] {t.get('name')} os={t.get('appOsType')} steps={all_idx} key={key_idx}")
 
         for kind in MENU:
@@ -360,3 +408,139 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ══════════════════════════════════════════════════════════════════
+# 接口分类注册表（2026-12-08 CDP 逆向，342 接口 / 22 分类）
+# 数据源：references/api_catalog.json
+# 用法：
+#   from aib_collect import CATALOG, api_call, sample_evidence
+#   api_call(s, "task", "/appops/task/simple/find")        # 只读列表
+#   sample_evidence(s, task_uid, st_ms, et_ms)             # 样本六类证据一次拉齐
+# ══════════════════════════════════════════════════════════════════
+
+_CATALOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "..", "references", "api_catalog.json")
+
+FRURL_ROOT = "https://wukong1.tingyun.com/aib-web%23/layout-container/"
+FRURL_MAP = {
+    "session": "data-overview", "overview": "data-overview",
+    "report_data": "monitor-report/monitor-trend",
+    "sample_evidence": "monitor-report/monitor-trend",
+    "task": "task-manager", "app": "app-manager", "script": "project-list",
+    "device": "node-manager", "resource": "resource-manager",
+    "alarm": "alarm/watcher", "report": "report/report-manager",
+    "finbench": "finbench/finbench-task-manager", "npm": "npm/npm-task-manager",
+    "aivision": "aiview/saved-pages", "remote": "multi-device-list",
+    "noise": "noise/noise-manager", "automatic": "task-manager",
+    "cloud": "subaccount/subaccount-menu-grant", "admin": "data-overview",
+    "bill": "data-overview", "log": "task-manager",
+}
+
+
+def load_catalog():
+    """加载接口分类总表；文件缺失时返回空结构（不抛异常）。"""
+    try:
+        with open(_CATALOG_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as e:
+        log(f"[catalog] 未加载（{e}），接口分类索引不可用")
+        return {"categories": {}, "rules": {}}
+
+
+CATALOG = load_catalog()
+
+
+def catalog_index():
+    """返回 {分类名: [路径...]}，用于选择可用接口。"""
+    return {k: [e["path"] for e in v["endpoints"]]
+            for k, v in (CATALOG.get("categories") or {}).items()}
+
+
+def find_endpoint(keyword):
+    """按路径片段搜索接口，返回 [(分类, path, methods, status)]。"""
+    kw = keyword.lower()
+    out = []
+    for cat, meta in (CATALOG.get("categories") or {}).items():
+        for e in meta["endpoints"]:
+            if kw in e["path"].lower():
+                out.append((cat, e["path"], e["methods"], e["status"]))
+    return out
+
+
+def api_call(s, category, path, body=None, form=None, query=None, timeout=90, raw=False):
+    """按分类调用接口（自动补 t / frUrl，处理 json vs form 两族）。
+
+    category: 分类 key（session/report_data/task/...），只用于决定 frUrl 来源页
+    path:     '/appops/task/list/1/20' 或 'task/list/1/20' 均可
+    body:     dict → application/json
+    form:     dict → x-www-form-urlencoded（jsonCondition 必须走这个）
+    """
+    p = path[len("/appops/"):] if path.startswith("/appops/") else path.lstrip("/")
+    fr = FRURL_ROOT + FRURL_MAP.get(category, "data-overview")
+    params = {"t": int(time.time() * 1000), "frUrl": fr}
+    if query:
+        params.update(query)
+    url = f"{BASE}/{p}"
+    try:
+        if form is not None:
+            r = s.post(url, params=params, data=form, timeout=timeout, allow_redirects=True)
+        elif body is not None:
+            r = s.post(url, params=params, data=json.dumps(body),
+                       headers={"content-type": "application/json"},
+                       timeout=timeout, allow_redirects=True)
+        else:
+            r = s.get(url, params=params, timeout=timeout, allow_redirects=True)
+        if raw:
+            return r
+        try:
+            return r.json()
+        except Exception:
+            return {"_status": r.status_code, "_raw": r.text[:400]}
+    except Exception as e:
+        return {"_error": str(e)}
+
+
+def sample_evidence(s, task_uid, st, et, apis=None):
+    """样本级证据链：一次拉齐单样本的全部现场数据。
+
+    task_uid: 64 位 hex（从 scatter/task/table-json-table 的 taskUID 字段取）
+    st/et:    样本时间窗口（毫秒），通常取样本出现时刻 ± 60s
+    返回 {api名: 数据}，失败的键值为 {"_error"/"_status": ...}
+    """
+    apis = apis or [
+        "scatter-sample-task-collect", "scatter-sample-error-collect",
+        "scatter-sample-step-collect", "scatter-sample-step-logs",
+        "scatter-sample-performance-series", "scatter-sample-network-all",
+        "scatter-sample-network-waterfall", "scatter-sample-white-detail",
+        "video-slices",
+    ]
+    body = {"taskUID": task_uid, "st": int(st), "et": int(et)}
+    out = {}
+    for api in apis:
+        j = api_call(s, "sample_evidence", f"/appops/aib-report-data/{api}", body=body)
+        d = j.get("data") if isinstance(j, dict) else None
+        out[api] = d if d is not None else j
+        n = (len(d) if isinstance(d, (list, dict)) else 0) or 0
+        log(f"  [evidence] {api:38} {'ok' if d is not None else 'empty'} n={n}")
+    return out
+
+
+def scatter_samples(s, task_id, begin_ms, end_ms, page_size=500):
+    """拉某任务在时间窗内的全部样本（含 taskUID，用于进一步取证）。"""
+    cond = json.loads(json.dumps(COND_TEMPLATE))
+    cond.update({
+        "beginTime": int(begin_ms), "endTime": int(end_ms),
+        "relativeTime": max(1, int((end_ms - begin_ms) / 60000)),
+        "timeCount": max(1, int((end_ms - begin_ms) / 60000)),
+        "currentChart": "scatter", "currentMenu": "2-1",
+        "tableField": {"currentPageIndex": 1, "sizePerPage": page_size,
+                       "total": 0, "totalPages": 0},
+        "tasks": [{"taskID": int(task_id), "allStepIndexList": [],
+                   "keyStepIndexList": [], "stepIndexList": []}],
+    })
+    j = api_call(s, "report_data",
+                 "/appops/report-data/scatter/task/table-json-table/single-1",
+                 form={"jsonCondition": json.dumps(cond, ensure_ascii=False)})
+    d = (j.get("data") or {}) if isinstance(j, dict) else {}
+    return d.get("tableRow") or d.get("tableData") or []

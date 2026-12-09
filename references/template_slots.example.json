@@ -1,0 +1,33 @@
+{
+  "slots": [
+    {
+      "id": "availability_kpi",
+      "type": "text",
+      "slide": 2,
+      "shape": "kpi_availability",
+      "value": "metrics.task.availability.value",
+      "format": "percent"
+    },
+    {
+      "id": "task_table_availability",
+      "type": "table",
+      "slide": 3,
+      "shape": "native-table",
+      "cells": [
+        {
+          "row": 2,
+          "col": 6,
+          "value": "metrics.task.availability.value",
+          "format": "percent"
+        }
+      ]
+    },
+    {
+      "id": "availability_trend",
+      "type": "chart",
+      "slide": 4,
+      "shape": "native-chart",
+      "data": "charts.availability_trend"
+    }
+  ]
+}

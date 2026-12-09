@@ -1,0 +1,4033 @@
+{
+ "generated": "2026-12-08",
+ "source": "CDP 浏览器逆向（账号 jiujiangyh）",
+ "base": "https://wukong1.tingyun.com/appops",
+ "doc": "references/听云平台接口分类总表.md",
+ "rules": {
+  "t": "毫秒时间戳，必带",
+  "frUrl": "来源页完整 URL，# 编码为 %23；缺失会被 302 到 CAS",
+  "jsonCondition": "必须 URL 编码（用 data={\"jsonCondition\": json.dumps(...)}）；手拼字符串服务端静默返回 {\"status\":200} 无 data",
+  "relativeTime": "决定查询窗口（分钟）：1440=今天 10080=7天 43200=30天；设 0 返回空",
+  "content_type": "列表类 POST=application/json；报表族=application/x-www-form-urlencoded"
+ },
+ "categories": {
+  "会话与鉴权": {
+   "key": "session",
+   "count": 8,
+   "endpoints": [
+    {
+     "path": "/appops/compare/modules",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/condition/changed",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": true,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-业务流程分析",
+      "数据分析-步骤分析"
+     ]
+    },
+    {
+     "path": "/appops/condition/init",
+     "methods": [
+      "GET",
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/logout",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/ping",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/properties/get",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/user/info",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "概览"
+     ]
+    },
+    {
+     "path": "/appops/uuid/websocket",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "概览与仪表盘": {
+   "key": "overview",
+   "count": 4,
+   "endpoints": [
+    {
+     "path": "/appops/aib-report-data/overview-step",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-automatic/automatic/overview/table-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/overview/overview/table-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "概览"
+     ]
+    },
+    {
+     "path": "/appops/report-intelligent/overview/overview/table-json-original/single-1",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "数据分析报表": {
+   "key": "report_data",
+   "count": 25,
+   "endpoints": [
+    {
+     "path": "/appops/report-data/actualNode",
+     "methods": [
+      "POST"
+     ],
+     "status": 405,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/compare-analysis",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/dimension/step/chart-json-summary/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-步骤分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/dimension/step/chart-json-summary{param}",
+     "methods": [
+      "POST"
+     ],
+     "status": 404,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/dimension/task/chart-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "点-条形图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/dimension/task/table-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "点-条形图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/dimension/task/table-json-summary/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "点-条形图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/map/task/chart-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "点-地图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/map/task/table-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "点-地图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/map/task/table-json-summary/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "点-地图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/scatter/task/chart-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "点-散点图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/scatter/task/table-json-table/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "点-散点图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/scatterSample/scatterSample/chart-json-original/single-{param}",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/trend/error/chart-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-错误分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/error/table-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-错误分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/error/table-json-summary/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-错误分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/network/chart-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-网络分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/network/table-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-网络分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/network/table-json-summary/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-网络分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/step/chart-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-步骤分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/step/table-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-步骤分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/step/table-json-summary/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-步骤分析"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/task/chart-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-业务流程分析",
+      "点-折线图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/task/table-json-original/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-业务流程分析",
+      "点-折线图"
+     ]
+    },
+    {
+     "path": "/appops/report-data/trend/task/table-json-summary/single-1",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "form:jsonCondition",
+     "pages": [
+      "数据分析-业务流程分析",
+      "点-折线图"
+     ]
+    }
+   ]
+  },
+  "样本级证据与媒体": {
+   "key": "sample_evidence",
+   "count": 31,
+   "endpoints": [
+    {
+     "path": "/appops/aib-report-data/scatter-sample-error-collect",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-network-all",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-network-waterfall",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-npm-detail",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-npm-detailsPageable",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-npm-mount",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-performance-series",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-step-collect",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-step-logs",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-task-collect",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/scatter-sample-white-detail",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/share-url",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/video-slices",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/video-slices-play/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-error-collect",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-network-all",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-network-waterfall",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-npm-detail",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-npm-detailsPageable",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-npm-mount",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-performance-series",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-step-collect",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-step-logs",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-task-collect",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/scatter-sample-white-detail",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/aib-report-data/video-slices",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/auth.po/report-data/exportExcel",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/recorder/simpleSampleScatter",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/image",
+     "methods": [
+      "GET"
+     ],
+     "status": 500,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "测试管理-应用管理",
+      "测试管理-用例管理"
+     ]
+    },
+    {
+     "path": "/appops/report-data/nbfs/download",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/video",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "任务管理": {
+   "key": "task",
+   "count": 18,
+   "endpoints": [
+    {
+     "path": "/appops/task/create/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/find/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/find/deviceIds/byTaskIds",
+     "methods": [
+      "POST"
+     ],
+     "status": 400,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/group_add",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/group_create",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/group_moveout",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/group_remove/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/list/1/20",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "测试管理-任务管理"
+     ]
+    },
+    {
+     "path": "/appops/task/list/1/500",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/modify",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/pause",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/remove_group/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/simple/associate/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/simple/find",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "报告管理-定时报告",
+      "数据分析-业务流程分析"
+     ]
+    },
+    {
+     "path": "/appops/task/status",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/task/update",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "应用管理": {
+   "key": "app",
+   "count": 18,
+   "endpoints": [
+    {
+     "path": "/appops/app/android/url/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/checkAppRepeat/{param}/0",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/download/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/find/bundle/0",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/find/group/bundle/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/find/simple-bundle",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/ipa-resign",
+     "methods": [
+      "GET"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/list/1/20",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "测试管理-应用管理"
+     ]
+    },
+    {
+     "path": "/appops/app/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/plist/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/remove",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/simple/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/technical-frame/compare",
+     "methods": [
+      "POST"
+     ],
+     "status": 400,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/technical-frame/info/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/technical-frame/save",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/upload",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/app/wk-reset",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/appConcise/list/distinct/0",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "测试管理-用例管理",
+      "测试管理-资源管理"
+     ]
+    }
+   ]
+  },
+  "脚本与用例": {
+   "key": "script",
+   "count": 19,
+   "endpoints": [
+    {
+     "path": "/appops/script/apdex/detail/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/apdex/setting",
+     "methods": [
+      "POST"
+     ],
+     "status": 400,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/associateTask/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/by-bundle/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/create",
+     "methods": [
+      "GET",
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/downloadProject",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/find",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/getScriptText",
+     "methods": [
+      "POST"
+     ],
+     "status": 400,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/image-download/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/image-upload/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/list/1/20",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "测试管理-用例管理"
+     ]
+    },
+    {
+     "path": "/appops/script/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/remove",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/upload",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/script/version/list/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/scriptFuncTemp/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/scriptFuncTemp/findAll",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/scriptFuncTemp/list/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/scriptFuncTemp/save",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "节点与设备": {
+   "key": "device",
+   "count": 19,
+   "endpoints": [
+    {
+     "path": "/appops/hdModel/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/hdModel/list/{param}/{param}/{param}/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/nodeGroup/add",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/nodeGroup/associateTask/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/nodeGroup/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/nodeGroup/find",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/nodeGroup/find/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/nodeGroup/latitude/find",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "数据分析-业务流程分析",
+      "数据分析-步骤分析"
+     ]
+    },
+    {
+     "path": "/appops/nodeGroup/list/1/20",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "测试管理-节点组管理"
+     ]
+    },
+    {
+     "path": "/appops/nodeGroup/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/nodeGroup/update",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/os/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/os/find/ios",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/os/list/{param}/{param}/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/os/save",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/whiteDevice/add",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/whiteDevice/remove",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/whiteMatrixDevice/add",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/whiteMatrixDevice/remove",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "资源与文件": {
+   "key": "resource",
+   "count": 22,
+   "endpoints": [
+    {
+     "path": "/appops/androidAppVersion/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/androidAppVersion/download/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/androidAppVersion/list/{param}/{param}/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/androidAppVersion/upload",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/appControlVersion/list/{param}/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/appControlVersion/listAll",
+     "methods": [
+      "GET"
+     ],
+     "status": 404,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/appControlVersion/save",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/brand/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/brand/find",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/brand/list/{param}/{param}/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/dylib/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/dylib/list/{param}/{param}/1",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/dylib/upload",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/resource/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/resource/list/1/20",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "测试管理-资源管理"
+     ]
+    },
+    {
+     "path": "/appops/resource/list/packageName",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/resource/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/resource/save",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/sysFile/download/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/sysFile/list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/sysFile/script",
+     "methods": [
+      "GET"
+     ],
+     "status": 400,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/sysFile/upload",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "警报管理": {
+   "key": "alarm",
+   "count": 29,
+   "endpoints": [
+    {
+     "path": "/appops/aib-screen-data/alarm-screen/alarm-list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-screen-data/alarm-screen/overview",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-screen-data/alarm-screen/task-list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarm/indicator",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarm/log/list",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "警报管理-警报日志"
+     ]
+    },
+    {
+     "path": "/appops/alarm/log/queue",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarm/log/scatter",
+     "methods": [
+      "GET"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/add",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/changeStatus/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/get/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/list/1/10",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "警报管理-警报配置"
+     ]
+    },
+    {
+     "path": "/appops/alarmStatic/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/listByTaskId/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/pause",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/queryByTask",
+     "methods": [
+      "POST"
+     ],
+     "status": 400,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmStatic/task",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "警报管理-警报配置"
+     ]
+    },
+    {
+     "path": "/appops/alarmStatic/update",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmV2/create",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmV2/init",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "警报管理-新版警报配置"
+     ]
+    },
+    {
+     "path": "/appops/alarmV2/initObjects",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmV2/list",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "警报管理-新版警报配置"
+     ]
+    },
+    {
+     "path": "/appops/alarmV2/log-chart/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmV2/log-list",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "警报管理-新版警报日志"
+     ]
+    },
+    {
+     "path": "/appops/alarmV2/log-table/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmV2/log-trigger",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmV2/pause",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmV2/status",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/alarmV2/update",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "报告管理": {
+   "key": "report",
+   "count": 19,
+   "endpoints": [
+    {
+     "path": "/appops/inspection-report/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/inspection-report/generate-result/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/inspection-report/generate/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/inspection-report/list/1/10",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "报告管理-定时报告"
+     ]
+    },
+    {
+     "path": "/appops/inspection-report/list/{param}/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/inspection-report/update",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/intelligent/add-report",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/download/custom",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/excel",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/excel/v2",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/exportExcel",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report-data/generator/custom/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report/condition/list",
+     "methods": [
+      "POST"
+     ],
+     "status": 400,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report/list/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report/list/1/10",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "报告管理-即时报告"
+     ]
+    },
+    {
+     "path": "/appops/report/save",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/report/saveData/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "行情监控": {
+   "key": "finbench",
+   "count": 25,
+   "endpoints": [
+    {
+     "path": "/appops/finbench/data/aligned",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/data/manual-fix",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/experience/avg",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "行情监控-对比分析"
+     ]
+    },
+    {
+     "path": "/appops/finbench/experience/avg{param}",
+     "methods": [
+      "GET"
+     ],
+     "status": 404,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/indices/fields",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "行情监控-数据分析"
+     ]
+    },
+    {
+     "path": "/appops/finbench/indices/fields{param}",
+     "methods": [
+      "GET"
+     ],
+     "status": 404,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_data/compare_radar",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_data/devices",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_data/export",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_data/query",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_data/ranking",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_data/summary",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_data/trend",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_task/batch_ops",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_task/checkDeviceIds",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_task/create",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_task/devices/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_task/devices/byTaskIds",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_task/list/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_task/list/1/10",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": true,
+     "body": "json",
+     "pages": [
+      "行情监控-任务管理"
+     ]
+    },
+    {
+     "path": "/appops/finbench/market_task/list_all",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": true,
+     "body": null,
+     "pages": [
+      "行情监控-对比分析",
+      "行情监控-数据分析"
+     ]
+    },
+    {
+     "path": "/appops/finbench/market_task/list_all{param}",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/market_task/update",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/stock_base/search",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/finbench/stock_base/used_in_tasks",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "行情监控-任务管理"
+     ]
+    }
+   ]
+  },
+  "智能探测": {
+   "key": "npm",
+   "count": 15,
+   "endpoints": [
+    {
+     "path": "/appops/aib-report-data/npm-chart-{param}-original",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/npm-sample-{param}-{param}-",
+     "methods": [
+      "GET"
+     ],
+     "status": 400,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/npm-table-{param}-original",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/aib-report-data/npm-table-{param}-summary",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/create",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/findAll",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/findAllAlone",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/findChildren/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/list/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/list/1/10",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "智能探测-任务管理"
+     ]
+    },
+    {
+     "path": "/appops/network_task/list/single_task",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "智能探测-数据分析"
+     ]
+    },
+    {
+     "path": "/appops/network_task/taskGroup/adjust",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/update",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/update_status/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/network_task/update_status/-1",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "AI幻方": {
+   "key": "aivision",
+   "count": 15,
+   "endpoints": [
+    {
+     "path": "/appops/api/ai/conversations",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "行情监控-对比分析",
+      "行情监控-数据分析"
+     ]
+    },
+    {
+     "path": "/appops/api/ai/conversations/",
+     "methods": [
+      "DELETE"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/ai/conversations/clear",
+     "methods": [
+      "DELETE"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/ai/conversations/{param}/cancel",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/ai/conversations/{param}/chat",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/ai/conversations/{param}/compress",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/ai/conversations/{param}/context",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/ai/conversations/{param}/messages",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/ai/conversations/{param}/meta",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/aivision",
+     "methods": [
+      "GET"
+     ],
+     "status": 404,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/aivision/agent/conversations",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "AI幻方-幻方对话"
+     ]
+    },
+    {
+     "path": "/appops/api/aivision/pages",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "AI幻方-幻方页面"
+     ]
+    },
+    {
+     "path": "/appops/api/pages/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/v2/asset-center",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/api/v2/task-center",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "远程桌面与真机": {
+   "key": "remote",
+   "count": 25,
+   "endpoints": [
+    {
+     "path": "/appops/multi-device-cfg/delete/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/multi-device-cfg/device/real-time-data",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/multi-device-cfg/find/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/multi-device-cfg/list/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/multi-device-cfg/list/1/10",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "远程桌面-多机大屏"
+     ]
+    },
+    {
+     "path": "/appops/multi-device-cfg/save",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/multi-device-cfg/task/list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "远程桌面-多机大屏"
+     ]
+    },
+    {
+     "path": "/appops/multi-device-cfg/viewer/heartbeat",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteControlApp/download/recordAppUrl/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteControlApp/download/url/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteControlApp/list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteDesktop/device/occupy/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteDesktop/record/app/install",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteDesktop/record/screenshot",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteDesktop/record/screenshot/delete",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteDesktop/recordList/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/remoteDesktop/refresh/cmd/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/websocket/v1/uuid1-",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/websocket/v1/uuid2-",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/websocket/v1_1",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/websocket/v1_1/uuid1-cmd-",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/websocket/v1_1/uuid2-cmd-",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/websocket/v1_1/uuid2-cmdbak-",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/websocket/v1_1/uuid2-logcat-",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/websocket/v1_1/uuid2-video-",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "噪点管理": {
+   "key": "noise",
+   "count": 8,
+   "endpoints": [
+    {
+     "path": "/appops/noise-strategy/apply",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/noise-strategy/create",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/noise-strategy/list",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": "json",
+     "pages": [
+      "噪点管理-手动噪点"
+     ]
+    },
+    {
+     "path": "/appops/noise-strategy/mark",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/noise-strategy/mark-list",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/noise-strategy/preview",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/noise-strategy/scatter",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/noise-strategy/systemNoise-list",
+     "methods": [
+      "POST"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "自动化任务": {
+   "key": "automatic",
+   "count": 5,
+   "endpoints": [
+    {
+     "path": "/appops/automatic/change",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/automatic/create",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/automatic/list",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/automatic/log",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/automatic/update",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "云管理与子账号": {
+   "key": "cloud",
+   "count": 9,
+   "endpoints": [
+    {
+     "path": "/appops/cloudManage/condition/list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/cloudManage/device/freshStatus",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/cloudManage/device/release/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/cloudManage/menu/grant/get",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/cloudManage/menu/grant/save",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/cloudManage/mobile/list/queryByGrantUser",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/cloudManage/record/list/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/cloudManage/subaccount/list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "子账号管理-子账号列表"
+     ]
+    },
+    {
+     "path": "/appops/cloudManage/user/mobile/list/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "管理端admin": {
+   "key": "admin",
+   "count": 14,
+   "endpoints": [
+    {
+     "path": "/appops/admin/agree/list-page-agreement",
+     "methods": [
+      "POST"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/agree/save-agreement",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/bill/list-bill-config",
+     "methods": [
+      "POST"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/bill/save-bill-config",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/device/listMobile",
+     "methods": [
+      "POST"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/device/listPc",
+     "methods": [
+      "POST"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/monitor/config-list",
+     "methods": [
+      "GET"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/monitor/get",
+     "methods": [
+      "GET"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/monitor/probe",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/monitor/task/list",
+     "methods": [
+      "GET"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/monitor/update",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/task-analysis/list-device",
+     "methods": [
+      "POST"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/task-analysis/list/account",
+     "methods": [
+      "GET"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/admin/task-analysis/list/analysis",
+     "methods": [
+      "POST"
+     ],
+     "status": 403,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "计费与用量": {
+   "key": "bill",
+   "count": 3,
+   "endpoints": [
+    {
+     "path": "/appops/bill/currConfig",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/bill/prevConfig",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/bill/used",
+     "methods": [
+      "POST"
+     ],
+     "status": 500,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "调试与错误日志": {
+   "key": "log",
+   "count": 4,
+   "endpoints": [
+    {
+     "path": "/appops/debugLog/download/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/debugLog/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/errorLog/download/",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": true,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/errorLog/list/{param}/",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  },
+  "其它": {
+   "key": "other",
+   "count": 7,
+   "endpoints": [
+    {
+     "path": "/appops/customError/user/list",
+     "methods": [
+      "GET"
+     ],
+     "status": 200,
+     "verified": true,
+     "write": false,
+     "body": null,
+     "pages": [
+      "数据分析-业务流程分析"
+     ]
+    },
+    {
+     "path": "/appops/{param}-",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/{param}/{param}/chart-json-original",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/{param}/{param}/chart-json-summary",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/{param}/{param}/table-json-original",
+     "methods": [
+      "POST"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/{param}/{param}/table-json-summary",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    },
+    {
+     "path": "/appops/{param}/{param}/table-json-table",
+     "methods": [
+      "GET"
+     ],
+     "status": null,
+     "verified": false,
+     "write": false,
+     "body": null,
+     "pages": []
+    }
+   ]
+  }
+ }
+}

@@ -55,18 +55,34 @@ def cmd_list(args):
         cmd += ["--app-name", name]
     for name in args.task_name:
         cmd += ["--task-name", name]
+    if not getattr(args, "no_probe", False):
+        cmd += ["--probe-data", "--probe-days", str(getattr(args, "probe_days", 180))]
     log("list: " + " ".join(cmd))
     subprocess.run(cmd, check=True)
     lpath = os.path.join(run_dir, "task_list.json")
     if os.path.isfile(lpath):
         d = load_json(lpath)
         # 同时把清单打印到 stdout，便于对话直接读取
+        pr = d.get("data_probe_range") or {}
         print("\n===== 应用 / 任务清单 =====")
-        print(f"平台任务总数：{d.get('total_tasks_on_platform', '?')}")
+        print(f"平台任务总数：{d.get('total_tasks_on_platform', '?')}"
+              + (f"　数据探测窗口：{pr.get('begin')} ～ {pr.get('end')}" if pr else ""))
+        osname = {1: "iOS", 2: "Android"}
         for ap_ in d.get("apps", []):
-            print(f"\n[{ap_['app_id']}] {ap_['app_name']}  ({ap_['task_count']} 个任务)")
-            for t in ap_["tasks"]:
-                print(f"    {t['id']}\t{t['name']}\t{t['steps']} 步")
+            ts = ap_["tasks"]
+            nd = [t for t in ts if t.get("has_data")]
+            print(f"\n[{ap_['app_id']}] {ap_['app_name']}  "
+                  f"({len(ts)} 个任务，{len(nd)} 个有数据)" if pr else
+                  f"\n[{ap_['app_id']}] {ap_['app_name']}  ({len(ts)} 个任务)")
+            for t in ts:
+                has = t.get("has_data")
+                mark = ("有数据 " + str(t.get("point_total", 0)) + " 点"
+                        + (f"　{t.get('first_date')}~{t.get('last_date')}" if t.get("first_date") else "")
+                        if has else ("无数据" if pr else ""))
+                print(f"    {t['id']}\t{t['name']}\t{osname.get(t['os'], t['os'])}"
+                      f"\t{t['steps']} 步\t{mark}")
+        if pr:
+            print("\n选择规则：只选「有数据」的任务；多选用 --task-id 重复传入。")
         print(f"\n完整清单 -> {lpath}")
     return lpath
 
@@ -144,10 +160,18 @@ def cmd_fetch(args):
                        "status_summary": {}, "samples": []}
         for f in uid_files:
             d = load_json(f)
+            try:
+                tid = int(os.path.basename(f).replace("uids_", "").replace(".json", ""))
+            except ValueError:
+                tid = d.get("task_id")
             uids_merged["total_samples"] += d.get("total_samples", 0)
             for k, v in d.get("status_summary", {}).items():
                 uids_merged["status_summary"][k] = uids_merged["status_summary"].get(k, 0) + v
+            for sm_ in d.get("samples", []):
+                sm_["task_id"] = tid
             uids_merged["samples"].extend(d.get("samples", []))
+        uids_merged["task_ids"] = sorted({x.get("task_id") for x in uids_merged["samples"]
+                                          if x.get("task_id") is not None})
         save_json(uids_merged, os.path.join(run_dir, "uids_all.json"))
 
     # ── 失败单样本分类分析（有失败样本才做）：先基线再逐类分析 ──
@@ -174,23 +198,6 @@ def cmd_fetch(args):
                 log(f"失败分析跳过：{e}")
                 analysis_path = None
 
-    # ── 报告增强采集（节点设备维度 / 请求级错误明细 / 性能异常）──
-    enrich_script = os.path.join(HERE, "aib_enrich.py")
-    if uids_merged and os.path.isfile(enrich_script):
-        for t in summary.get("tasks", []):
-            tid = t.get("id")
-            if not tid or int(_num(t.get("pointTotal"))) == 0:
-                continue
-            cmd_e = [sys.executable, enrich_script, "--run", run_dir, "--task-id", str(tid),
-                     "--state", args.state or os.path.join(run_dir, "state.json"),
-                     "--out", os.path.join(run_dir, "enrich.json")]
-            try:
-                log(f"enrich task {tid}")
-                subprocess.run(cmd_e, check=True, stdout=subprocess.DEVNULL)
-                break   # 单任务报告取首个有数据的任务
-            except Exception as e:
-                log(f"enrich 跳过：{e}")
-
     # ── 双产物导出：用户可读 Excel + agent 数据（含失败分析）──
     excel_path = os.path.join(run_dir, "采集数据_用户可读.xlsx")
     agent_data_path = os.path.join(run_dir, "agent_data.json")
@@ -207,6 +214,24 @@ def cmd_fetch(args):
         log("export: " + " ".join(cmd4))
         subprocess.run(cmd4, check=True)
 
+    # ── 报告增强采集（依赖 agent_data.json，必须在导出之后）──
+    # 任务范围 = 本次实际采到数据的任务；多任务时一次传入，enrich 内部合并
+    enrich_script = os.path.join(HERE, "aib_enrich.py")
+    enrich_ids = [int(t["id"]) for t in summary.get("tasks", [])
+                  if t.get("id") and int(_num(t.get("pointTotal"))) > 0]
+    enrich_path = os.path.join(run_dir, "enrich.json")
+    if enrich_ids and os.path.isfile(enrich_script):
+        cmd_e = [sys.executable, enrich_script, "--run", run_dir,
+                 "--state", args.state or os.path.join(run_dir, "state.json"),
+                 "--out", enrich_path]
+        for tid in enrich_ids:
+            cmd_e += ["--task-id", str(tid)]
+        try:
+            log("enrich: " + " ".join(cmd_e))
+            subprocess.run(cmd_e, check=True, stdout=subprocess.DEVNULL)
+        except Exception as e:
+            log(f"enrich 跳过：{e}")
+
     # 把关键数字摘要打到 stdout，对话可直接读到
     print_brief(summary, data_dir)
     print(f"\n详细数据报告 -> {report_path}")
@@ -215,6 +240,8 @@ def cmd_fetch(args):
     print(f"Agent 数据（出报告用，含失败分析） -> {agent_data_path}")
     if analysis_path:
         print(f"失败单样本分析 -> {analysis_path}")
+    if os.path.isfile(enrich_path):
+        print(f"增强数据（设备/请求错误/性能） -> {enrich_path}")
     return summary_path
 
 
@@ -570,6 +597,8 @@ def main():
     p0.add_argument("--state", default="")
     p0.add_argument("--app-name", action="append", default=[])
     p0.add_argument("--task-name", action="append", default=[])
+    p0.add_argument("--no-probe", action="store_true", help="不探测数据可用性（快，但清单不含有无数据）")
+    p0.add_argument("--probe-days", type=int, default=180, help="数据探测回溯天数，默认 180")
     p0.add_argument("--out", required=True)
     p0.set_defaults(func=cmd_list)
 

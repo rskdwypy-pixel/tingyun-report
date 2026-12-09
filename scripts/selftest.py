@@ -246,6 +246,166 @@ def main():
         return f"{n} 页 SVG"
     check("gen_report", t_gen)
 
+    # 5f. 回归：有网络数据 / 缺版本 / 多任务合并 / 对比章 / 无数据阻断
+    print("\n[5f] 报告生成器回归（本轮修复项）")
+
+    def mk_run(name, tasks, detail=True, net=False, nodata=False):
+        fr = os.path.join(tmp, name)
+        os.makedirs(f"{fr}/data", exist_ok=True)
+        agent = {"range": {"begin": "2026-12-01", "end": "2026-12-07"}, "generated_at": "t",
+                 "tasks": tasks, "steps": [], "samples": [], "alarms": [],
+                 "duration_stats": {}, "definitions": {}, "failure_analysis": None}
+        for t in tasks:
+            for i in range(t.pop("_steps", 1)):
+                agent["steps"].append({"task_id": t["id"], "no": i + 1, "name": f"业务{i+1}",
+                                       "key": True, "points": 10 if i == 0 else 8,
+                                       "availability": 90, "ut_avg": 500, "ut_max": 900,
+                                       "err_rate": 0})
+        if nodata:
+            for t in tasks:
+                t["points"] = {"total": 0, "succ": 0, "err": 0, "timeout": 0}
+                t["availability"] = {"weighted": 0, "avg": 0, "min": 0}
+                t["buckets"] = []
+            agent["steps"] = []
+        json.dump(agent, open(f"{fr}/agent_data.json", "w"), ensure_ascii=False)
+        if detail:
+            det = {"id": tasks[0]["id"], "appName": "fx", "appOsType": 1}
+            if not nodata:
+                det["appBundleVer"] = "1.0"
+            det["steps"] = [{"stepIndex": 0, "name": "业务1", "text": "keyStep:true", "keyStep": True}]
+            json.dump(det, open(f"{fr}/data/task_detail.json", "w"), ensure_ascii=False)
+        if net:
+            row = {"st": 1796054400000, "requestCount": 100, "requestErrCount": 2,
+                   "fourHErrCt": 1, "fiveHErrCt": 1, "dnsTime": 10, "connectTime": 20,
+                   "sslTime": 5, "firstPacketTime": 30, "responseTime": 50,
+                   "pointCrash": 1, "pointAnr": 0, "pointLaunchFailed": 0, "pointWhite": 0}
+            tid = tasks[0]["id"]
+            for kind in ("network", "error"):
+                json.dump({"data": {"tableRow": [row]}},
+                          open(f"{fr}/data/trend_{kind}_{tid}.json", "w"), ensure_ascii=False)
+        return fr
+
+    def gen(fr, ids, out, extra_args=None):
+        os.makedirs(out, exist_ok=True)
+        cmd = [sys.executable, os.path.join(HERE, "gen_report.py"), "--run", fr]
+        for i in ids:
+            cmd += ["--task-id", str(i)]
+        cmd += ["--brand", "adidas", "--title", "自检", "--out", out]
+        cmd += (extra_args or [])
+        return subprocess.run(cmd, capture_output=True, text=True)
+
+    def svg_texts(d):
+        out = ""
+        for f in sorted(os.listdir(d)):
+            if f.endswith(".svg"):
+                out += open(os.path.join(d, f), encoding="utf-8").read()
+        return out
+
+    def t_gen_net():
+        t = {"id": 1, "name": "任务A", "os": "iOS",
+             "points": {"total": 10, "succ": 9, "err": 1, "timeout": 1},
+             "availability": {"weighted": 90.0, "avg": 90.0, "min": 80.0},
+             "step_count": 2, "_steps": 2,
+             "buckets": [{"period": "12-01 00:00 ～ 12-01 02:00", "availability": 90,
+                          "total": 10, "succ": 9, "err": 1, "ut": 1000, "launch": 300,
+                          "cpu": 1.5, "mem": 180, "flr": 1.2}]}
+        fr = mk_run("fixture_net", [t], net=True)
+        outd = os.path.join(tmp, "gen_net")
+        r = gen(fr, [1], outd)
+        assert r.returncode == 0, r.stderr[-400:]
+        txt = svg_texts(outd)
+        assert "网络性能" in txt, "有网络数据时必须生成网络章"
+        n = len([x for x in os.listdir(outd) if x.endswith(".svg")])
+        return f"{n} 页含网络章"
+    check("gen_report(网络章)", t_gen_net)
+
+    def t_gen_nover():
+        t = {"id": 1, "name": "任务A", "os": "iOS",
+             "points": {"total": 10, "succ": 9, "err": 1, "timeout": 1},
+             "availability": {"weighted": 90.0, "avg": 90.0, "min": 80.0},
+             "step_count": 1, "_steps": 1,
+             "buckets": [{"period": "12-01 00:00 ～ 12-01 02:00", "availability": 90,
+                          "total": 10, "succ": 9, "err": 1, "ut": 1000, "launch": 300,
+                          "cpu": 1.5, "mem": 180, "flr": 1.2}]}
+        fr = mk_run("fixture_nover", [t], detail=True, net=False)
+        dp = os.path.join(fr, "data", "task_detail.json")
+        det = json.load(open(dp, encoding="utf-8"))
+        det.pop("appBundleVer", None)
+        json.dump(det, open(dp, "w"), ensure_ascii=False)
+        outd = os.path.join(tmp, "gen_nover")
+        r = gen(fr, [1], outd)
+        assert r.returncode == 0, r.stderr[-400:]
+        txt = svg_texts(outd)
+        assert "None" not in txt, "版本缺失时不得打印 None"
+        assert "版本未标注" in txt or "版本" in txt
+        return "缺版本不出 None"
+    check("gen_report(缺版本)", t_gen_nover)
+
+    def t_gen_multi():
+        ta = {"id": 1, "name": "任务A", "os": "iOS",
+              "points": {"total": 10, "succ": 9, "err": 1, "timeout": 1},
+              "availability": {"weighted": 90.0, "avg": 90.0, "min": 80.0},
+              "step_count": 2, "_steps": 2,
+              "buckets": [{"period": "12-01 00:00 ～ 12-01 02:00", "availability": 90,
+                           "total": 10, "succ": 9, "err": 1, "ut": 1000, "launch": 300,
+                           "cpu": 1.5, "mem": 180, "flr": 1.2}]}
+        tb = {"id": 2, "name": "任务B", "os": "iOS",
+              "points": {"total": 10, "succ": 5, "err": 5, "timeout": 4},
+              "availability": {"weighted": 50.0, "avg": 50.0, "min": 50.0},
+              "step_count": 1, "_steps": 1,
+              "buckets": [{"period": "12-01 00:00 ～ 12-01 02:00", "availability": 50,
+                           "total": 10, "succ": 5, "err": 5, "ut": 1000, "launch": 300,
+                           "cpu": 1.5, "mem": 180, "flr": 1.2}]}
+        fr = mk_run("fixture_multi", [ta, tb])
+        outd = os.path.join(tmp, "gen_multi")
+        r = gen(fr, [1, 2], outd)
+        assert r.returncode == 0, r.stderr[-400:]
+        txt = svg_texts(outd)
+        assert "70.00%" in txt, "合并可用性应为 Σ成功/Σ总数 = 70.00%"
+        assert "2 个任务" in txt, "测试说明需写出任务数"
+        return "合并可用性 70.00%"
+    check("gen_report(多任务合并)", t_gen_multi)
+
+    def t_gen_compare():
+        ta = {"id": 1, "name": "任务A", "os": "iOS",
+              "points": {"total": 10, "succ": 9, "err": 1, "timeout": 1},
+              "availability": {"weighted": 90.0, "avg": 90.0, "min": 80.0},
+              "step_count": 2, "_steps": 2,
+              "buckets": [{"period": "12-01 00:00 ～ 12-01 02:00", "availability": 90,
+                           "total": 10, "succ": 9, "err": 1, "ut": 1000, "launch": 300,
+                           "cpu": 1.5, "mem": 180, "flr": 1.2}]}
+        tb = {"id": 2, "name": "任务B", "os": "iOS",
+              "points": {"total": 10, "succ": 5, "err": 5, "timeout": 4},
+              "availability": {"weighted": 50.0, "avg": 50.0, "min": 50.0},
+              "step_count": 2, "_steps": 2,
+              "buckets": [{"period": "12-01 00:00 ～ 12-01 02:00", "availability": 50,
+                           "total": 10, "succ": 5, "err": 5, "ut": 1000, "launch": 300,
+                           "cpu": 1.5, "mem": 180, "flr": 1.2}]}
+        fr = mk_run("fixture_cmp", [ta, tb])
+        outd = os.path.join(tmp, "gen_cmp")
+        r = gen(fr, [1], outd, ["--compare-run", fr, "--compare-task-id", "2"])
+        assert r.returncode == 0, r.stderr[-400:]
+        txt = svg_texts(outd)
+        assert "对比分析" in txt and "对比结论" in txt
+        return "自动加对比章"
+    check("gen_report(对比章)", t_gen_compare)
+
+    def t_gen_nodata():
+        t = {"id": 1, "name": "任务A", "os": "iOS",
+             "points": {"total": 10, "succ": 9, "err": 1, "timeout": 1},
+             "availability": {"weighted": 90.0, "avg": 90.0, "min": 80.0},
+             "step_count": 1, "_steps": 1,
+             "buckets": [{"period": "12-01 00:00 ～ 12-01 02:00", "availability": 90,
+                          "total": 10, "succ": 9, "err": 1, "ut": 1000, "launch": 300,
+                          "cpu": 1.5, "mem": 180, "flr": 1.2}]}
+        fr = mk_run("fixture_nodata", [t], nodata=True)
+        outd = os.path.join(tmp, "gen_nodata")
+        r = gen(fr, [1], outd)
+        assert r.returncode != 0, "无数据任务必须阻断并给出原因"
+        assert "无探测数据" in (r.stderr + r.stdout), (r.stderr + r.stdout)[-300:]
+        return "无数据任务阻断"
+    check("gen_report(无数据阻断)", t_gen_nodata)
+
     # 6. verify
     print("\n[6] 成品校验")
     def t_verify():
@@ -254,6 +414,17 @@ def main():
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return "页码连续 / 无问题"
     check("deck_edit_lib.verify", t_verify)
+
+    # 6b. Studio 扩展能力（契约/绑定/原生组件/全形态）
+    print("\n[6b] Studio 扩展自检")
+    def t_studio():
+        r = subprocess.run([sys.executable, os.path.join(HERE, "selftest_studio.py")],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError((r.stdout + r.stderr)[-1800:])
+        last = [x for x in r.stdout.splitlines() if "Studio 结果" in x]
+        return last[-1] if last else "扩展自检通过"
+    check("Studio 扩展自检", t_studio)
 
     # 7. read-deck（可选）
     if args.deck:

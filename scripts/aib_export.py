@@ -332,7 +332,8 @@ def build_agent_data(summary, uids, begin, end, path, failure=None):
     samples_out = []
     for sm in (uids or {}).get("samples", []):
         samples_out.append({
-            "task_uid": sm.get("taskUID"), "task_id": (uids or {}).get("task_id"),
+            "task_uid": sm.get("taskUID"),
+            "task_id": sm.get("task_id") or (uids or {}).get("task_id"),
             "status": sm.get("status"), "color": sm.get("color"),
             "st": sm.get("st"), "ut": int(_num(sm.get("ut"))),
             "time": sm.get("time"), "err_name": sm.get("errName", ""),

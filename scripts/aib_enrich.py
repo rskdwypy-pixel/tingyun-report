@@ -34,10 +34,13 @@ def f(x):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
-    ap.add_argument("--task-id", type=int, required=True)
+    ap.add_argument("--task-id", action="append", type=int, required=True,
+                    help="任务 ID，可多次（多任务合并报告）")
     ap.add_argument("--state", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--sample-normal", type=int, default=40, help="成功样本抽样数（拉请求明细）")
+    ap.add_argument("--fail-sample-cap", type=int, default=150,
+                    help="失败样本抽样上限（多任务合并时失败可达上千，全量拉 waterfall 太慢）")
     a = ap.parse_args()
 
     import aib_collect as ac
@@ -49,43 +52,89 @@ def main():
     run = a.run
     uids = json.load(open(f"{run}/uids_all.json", encoding="utf-8"))
     agent = json.load(open(f"{run}/agent_data.json", encoding="utf-8"))
-    task = next(t for t in agent["tasks"] if t["id"] == a.task_id)
+    task_ids = list(dict.fromkeys(a.task_id))
+    tasks = [t for t in agent["tasks"] if t["id"] in task_ids]
+    if not tasks:
+        sys.exit(f"[FATAL] agent_data 里没有任务 {task_ids}")
     rng = agent.get("range", {})
     import datetime as _dt
     CST = _dt.timezone(_dt.timedelta(hours=8))
     b = int(_dt.datetime.strptime(rng["begin"], "%Y-%m-%d").replace(tzinfo=CST).timestamp() * 1000)
     e = int((_dt.datetime.strptime(rng["end"], "%Y-%m-%d") + _dt.timedelta(days=1)).replace(tzinfo=CST).timestamp() * 1000) - 1
-    steps_n = task.get("step_count") or 17
 
-    # ── 1. 设备/城市维度（散点表）──────────────────────
-    cond = json.loads(json.dumps(sm.SCATTER_COND))
-    cond["beginTime"], cond["endTime"] = b, e
-    cond["tableField"] = {"currentPageIndex": 1, "sizePerPage": 1000}
-    cond["tasks"] = [{"allStepIndexList": list(range(steps_n)), "keyStepIndexList": [],
-                      "stepIndexList": [], "taskID": a.task_id}]
-    j = ac.post_json(s, "report-data/scatter/task/table-json-table/single-1",
-                     form={"jsonCondition": json.dumps(cond, ensure_ascii=False)})
-    rows = (j.get("data") or {}).get("tableRow", [])
-    log(f"散点表 {len(rows)} 行")
+    # ── 1. 设备/城市维度（散点表，多任务合并计数）──────────
     dev_fields = {"hdModel": "机型", "city": "城市", "isp": "运营商", "connect": "网络", "os": "系统版本"}
+    dev_counters = {k: Counter() for k in dev_fields}
+    rows_all = 0
+    raw_rows = []
+    sample_coverage = []
+    matrix = Counter()
+    for task in tasks:
+        steps_n = task.get("step_count") or 17
+        cond = json.loads(json.dumps(sm.SCATTER_COND))
+        cond["beginTime"], cond["endTime"] = b, e
+        cond["tableField"] = {"currentPageIndex": 1, "sizePerPage": 1000}
+        cond["tasks"] = [{"allStepIndexList": list(range(steps_n)), "keyStepIndexList": [],
+                          "stepIndexList": [], "taskID": task["id"]}]
+        j = ac.post_json(s, "report-data/scatter/task/table-json-table/single-1",
+                         form={"jsonCondition": json.dumps(cond, ensure_ascii=False)})
+        rows = (j.get("data") or {}).get("tableRow", [])
+        log(f"散点表 task {task['id']} {len(rows)} 行")
+        expected = int((task.get("points") or {}).get("total") or task.get("pointTotal") or 0)
+        coverage_status = ("NO_SAMPLE" if not rows else
+                           ("TRUNCATED" if expected and len(rows) < expected else "OK_WITH_DATA"))
+        sample_coverage.append({"task_id": task["id"], "expected": expected, "observed": len(rows),
+                                "ratio": round(len(rows) / expected, 4) if expected else None,
+                                "status": coverage_status,
+                                "note": "散点接口覆盖不等于趋势报表全量；单任务可能存在 2000 样本上限"})
+        rows_all += len(rows)
+        raw_rows.extend(rows)
+        for k in dev_fields:
+            dev_counters[k].update(r.get(k) or "未知" for r in rows)
+        matrix.update((r.get("hdModel") or "?", r.get("city") or "?") for r in rows)
     devices = {}
     for k, label in dev_fields.items():
-        c = Counter(r.get(k) or "未知" for r in rows)
-        devices[k] = {"label": label, "total": len(rows),
-                      "items": [{"name": n, "count": v, "pct": round(v / len(rows) * 100, 1) if rows else 0}
+        c = dev_counters[k]
+        devices[k] = {"label": label, "total": rows_all,
+                      "items": [{"name": n, "count": v, "pct": round(v / rows_all * 100, 1) if rows_all else 0}
                                 for n, v in c.most_common()]}
-    # 设备-城市矩阵
-    matrix = Counter((r.get("hdModel") or "?", r.get("city") or "?") for r in rows)
+
+    # ── 1b. 按运营商/机型/城市/系统聚合可用性与耗时 ─────────
+    dimensions = {}
+    for field, label in (("isp", "运营商"), ("hdModel", "机型"),
+                         ("city", "城市"), ("os", "系统版本")):
+        groups = defaultdict(list)
+        for row in raw_rows:
+            groups[row.get(field) or "未知"].append(row)
+        items = []
+        for name, rows_ in groups.items():
+            total = len(rows_)
+            succ = sum(1 for r in rows_ if str(r.get("status")) == "0")
+            ut_vals = [f(r.get("utOverview") or r.get("ut")) for r in rows_
+                       if f(r.get("utOverview") or r.get("ut")) > 0]
+            items.append({"name": name, "total": total, "succ": succ,
+                          "availability": round(succ / total * 100, 2) if total else None,
+                          "ut": round(sum(ut_vals) / len(ut_vals), 2) if ut_vals else None})
+        dimensions[field] = {"label": label, "total": len(raw_rows),
+                             "items": sorted(items, key=lambda x: -x["total"])}
+        log(f"维度 {label}: {len(items)} 组")
 
     # ── 2. 请求级错误明细（waterfall 聚合）────────────────
-    samples = uids.get("samples", [])
+    samples = [x for x in uids.get("samples", [])
+               if x.get("task_id") is None or x.get("task_id") in task_ids]
     fails = [x for x in samples if x.get("status") in ("timeout", "crash_fail")]
     oks = [x for x in samples if x.get("status") in ("normal", "process_error")]
     # 等距抽样成功样本
     n_ok = min(a.sample_normal, len(oks))
     step = max(1, len(oks) // n_ok) if n_ok else 1
-    picked = fails + oks[::step][:n_ok]
-    log(f"拉取 waterfall：失败 {len(fails)} + 成功抽样 {len(picked)-len(fails)}")
+    if len(fails) > a.fail_sample_cap:
+        f_step = max(1, len(fails) // a.fail_sample_cap)
+        fails_pick = fails[::f_step][:a.fail_sample_cap]
+        log(f"失败样本 {len(fails)} 个，等距抽样 {len(fails_pick)} 个扫 waterfall")
+    else:
+        fails_pick = fails
+    picked = fails_pick + oks[::step][:n_ok]
+    log(f"拉取 waterfall：失败 {len(fails_pick)}（共 {len(fails)}）+ 成功抽样 {len(picked)-len(fails_pick)}")
 
     url_err = defaultdict(lambda: {"count": 0, "http": Counter(), "resp": [], "err_type": Counter()})
     http_total = Counter()
@@ -127,7 +176,7 @@ def main():
     log(f"请求扫描 {req_scanned}，错误 {total_err}，涉及 URL {len(url_err)}")
 
     # ── 3. 性能分片异常 ───────────────────────────────
-    buckets = task.get("buckets", [])
+    buckets = [bkt for task in tasks for bkt in (task.get("buckets") or [])]
     def pct(vals, p):
         if not vals:
             return None
@@ -169,7 +218,9 @@ def main():
                      "grade": grade[0] if grade else None,
                      "needs_analysis": bool(outliers) or (grade is not None and grade[1] != "ok")}
 
-    out = {"task_id": a.task_id, "range": rng, "devices": devices,
+    out = {"task_id": task_ids[0] if len(task_ids) == 1 else "multi",
+           "task_ids": task_ids, "range": rng, "devices": devices,
+           "sample_coverage": sample_coverage, "dimensions": dimensions,
            "device_city_matrix": [{"device": d, "city": c, "count": n} for (d, c), n in matrix.most_common(20)],
            "req_errors": req_errors, "perf": perf}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

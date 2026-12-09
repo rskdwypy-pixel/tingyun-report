@@ -1,3 +1,12 @@
+> ⚠️ **本文件是 2026-10-17 的早期版本（59 接口）**。完整清单已扩展到 **342 接口 / 22 分类**，见：
+> - `references/听云平台接口分类总表.md`（人读，含状态/读写标记）
+> - `references/api_catalog.json`（机器可读，`aib_collect.catalog_index()` 直接读）
+> - `references/听云平台接口全量文档_20261208.md`（含请求体模板、样本证据链、WebSocket 协议）
+>
+> 新增三条铁律：`jsonCondition` 必须 URL 编码 ／ `relativeTime` 决定查询窗口 ／ `frUrl` 缺失会被 302。
+
+---
+
 # 听云 AIB 平台数据接口全量清单（REA 逆向）
 
 > 用途：平台全部前端数据接口的权威清单，供数据采集/报告编写直接查阅。

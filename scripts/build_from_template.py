@@ -67,7 +67,24 @@ def numeric_metrics(data):
     tasks = data.get("tasks", [])
     if not tasks:
         return {}
-    t = tasks[0]
+    if len(tasks) > 1:
+        # 多任务：Σ点次 + 加权可用性重算，分片合并后取均值
+        def _i(x):
+            try:
+                return int(float(x))
+            except (TypeError, ValueError):
+                return 0
+        tot = sum(_i((t_.get("points") or {}).get("total")) for t_ in tasks)
+        suc = sum(_i((t_.get("points") or {}).get("succ")) for t_ in tasks)
+        t = {
+            "points": {"total": tot, "succ": suc,
+                       "err": sum(_i((t_.get("points") or {}).get("err")) for t_ in tasks),
+                       "timeout": sum(_i((t_.get("points") or {}).get("timeout")) for t_ in tasks)},
+            "availability": {"weighted": round(suc / tot * 100, 2) if tot else 0},
+            "buckets": [b for t_ in tasks for b in (t_.get("buckets") or [])],
+        }
+    else:
+        t = tasks[0]
     pts = t.get("points", {}) or {}
     av = t.get("availability", {}) or {}
     def g(*keys):

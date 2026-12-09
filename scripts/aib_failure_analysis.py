@@ -184,6 +184,8 @@ def cmd_analyze(args):
         try:
             d = read_sample_details(s, ac, b_uid, b_st)
             baseline = sample_brief(d, b_uid, b_st)
+            baseline["task_id"] = next((x.get("task_id") for x in samples
+                                        if x.get("taskUID") == b_uid), None)
         except Exception as e:
             log(f"基线读取失败：{e}")
 
@@ -205,6 +207,7 @@ def cmd_analyze(args):
             try:
                 d = read_sample_details(s, ac, x["taskUID"], x["st"])
                 brief = sample_brief(d, x["taskUID"], x["st"])
+                brief["task_id"] = x.get("task_id")
                 reps.append(brief)
             except Exception as e:
                 log(f"  样本 {x['taskUID'][:12]} 读取失败：{e}")
@@ -212,7 +215,10 @@ def cmd_analyze(args):
             "type": typ,
             "count": len(group),
             "samples": [{"uid": x["taskUID"], "st": x["st"], "time": x["time"],
-                         "ut": x["ut"], "sample_url": x["sample_url"]} for x in group],
+                         "ut": x["ut"], "sample_url": x["sample_url"],
+                         "task_id": x.get("task_id")} for x in group],
+            "task_ids": sorted({x.get("task_id") for x in group
+                                if x.get("task_id") is not None}),
             "representatives": reps,
             "analysis": build_type_analysis(typ, group, reps, baseline),
             "root_cause": extract_root_cause(typ, reps),
@@ -220,6 +226,8 @@ def cmd_analyze(args):
 
     out = {
         "task_id": uids.get("task_id"),
+        "task_ids": uids.get("task_ids") or sorted({x.get("task_id") for x in samples
+                                                    if x.get("task_id") is not None}),
         "range": {"begin": args.begin, "end": args.end} if args.begin else {},
         "total_failed": len(fails),
         "summary": {k: len(v) for k, v in by_type.items()},
